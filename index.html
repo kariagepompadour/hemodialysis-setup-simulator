@@ -43,23 +43,36 @@
   .mode-btn.train-active { background: #d97706; color: #fff; }
   .mode-btn.lang-active { background: #6366f1; color: #fff; }
   .controls { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
-  button.action-btn { border: none; border-radius: 6px; padding: 5px 8px; font-size: 10.5px; font-weight: bold; cursor: pointer; }
+  button.action-btn { border: none; border-radius: 6px; padding: 5px 8px; font-size: 10.5px; font-weight: bold; cursor: pointer; transition: box-shadow 0.2s; }
   button.action-btn:active { transform: scale(0.95); }
   .btn-guide { background: #334155; color: #e2e8f0; }
   .btn-guide.active { background: #0369a1; color: #fff; }
+  .btn-lecture { background: #f59e0b; color: #1e1b4b; }
+  .btn-lecture.active { background: #fbbf24; color: #0f172a; box-shadow: 0 0 0 2px #fff; }
   .btn-undo { background: #475569; color: #fff; }
   .btn-reset { background: #475569; color: #fff; }
   .btn-prime { background: var(--accent-green); color: #052e16; font-size: 11px; padding: 6px 10px; }
   .btn-ready { background: #f59e0b; color: #1e1b4b; font-size: 11px; padding: 6px 10px; }
   .btn-start-hd { background: #ef4444; color: #ffffff; font-size: 11px; padding: 6px 11px; }
 
+  @keyframes btnDomBlink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.9); transform: scale(1); }
+    50% { box-shadow: 0 0 0 6px rgba(251, 191, 36, 0.25); transform: scale(1.04); }
+  }
+  .dom-lecture-blink {
+    animation: btnDomBlink 1s infinite !important;
+    outline: 2.5px solid #fde047;
+  }
+
   .status-bar {
     background: #020617; padding: 5px 10px; font-size: 11px; color: #cbd5e1;
     display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; gap: 6px;
   }
   .status-bar.leak-alert { background: #7f1d1d; border-bottom-color: #ef4444; }
+  .status-bar.lecture-mode { background: #451a03; border-bottom-color: #f59e0b; }
   #status-msg { color: #38bdf8; font-weight: 600; line-height: 1.3; }
   .status-bar.leak-alert #status-msg { color: #fecaca; }
+  .status-bar.lecture-mode #status-msg { color: #fde68a; }
 
   .step-pills { display: flex; gap: 3px; flex-shrink: 0; }
   .pill { padding: 2px 6px; border-radius: 10px; font-size: 9.5px; font-weight: bold; background: #1e293b; color: #64748b; }
@@ -83,6 +96,15 @@
 
   .guide-highlight { animation: pulse 1.4s infinite; }
   @keyframes pulse { 0%, 100% { stroke-opacity: 0.25; } 50% { stroke-opacity: 1; } }
+
+  @keyframes lectureRingPulse {
+    0%, 100% { stroke-opacity: 1; stroke-width: 4.5; }
+    50% { stroke-opacity: 0.15; stroke-width: 2; }
+  }
+  .lecture-ring {
+    animation: lectureRingPulse 0.95s ease-in-out infinite;
+  }
+
   @keyframes flowAnim { to { stroke-dashoffset: -24; } }
   .flowing-saline { stroke-dasharray: 8 4; animation: flowAnim 0.55s linear infinite; }
   .flowing-blood { stroke-dasharray: 10 4; animation: flowAnim 0.65s linear infinite; }
@@ -104,7 +126,7 @@
   }
   .modal-box {
     background: #1e293b; border: 2px solid #475569; border-radius: 12px;
-    max-width: 480px; width: 100%; padding: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+    max-width: 500px; width: 100%; padding: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.6);
   }
   .modal-box.success { border-color: var(--accent-green); }
   .modal-box.error { border-color: var(--artery-red); }
@@ -145,6 +167,7 @@
   </div>
 
   <div class="controls">
+    <button id="btn-lecture" class="action-btn btn-lecture" onclick="toggleLecture()">💡 レクチャー</button>
     <button id="btn-guide" class="action-btn btn-guide active" onclick="toggleGuide()">ガイド: ON</button>
     <button id="btn-undo" class="action-btn btn-undo" onclick="undoConnection()">↩ 戻す</button>
     <button id="btn-reset" class="action-btn btn-reset" onclick="resetGame()">リセット</button>
@@ -411,18 +434,19 @@
         <rect id="fill-bar-5" x="2" y="188" width="0" height="10" rx="3" fill="#10b981"/>
       </g>
 
-      <g id="monitor-notes" transform="translate(12, 248)">
-        <rect x="0" y="0" width="151" height="164" rx="8" fill="#0f172a" stroke="#334155"/>
-        <text id="note-t" x="8" y="15" fill="#fbbf24" font-size="9.2" font-weight="bold">📌 ポンプON/OFF活用手順</text>
-        <text id="note-1" x="8" y="29" fill="#38bdf8" font-size="7.8">① A先端:開＋ポンプ運転→先端充填→閉</text>
-        <text id="note-2" x="8" y="40" fill="#38bdf8" font-size="7.8">② A出口:閉＋A液面:開＋ポンプ運転</text>
-        <text id="note-3" x="8" y="51" fill="#38bdf8" font-size="7.8">   →75%でポンプ停止→A液面調整「閉」</text>
-        <text id="note-4" x="8" y="63" fill="#38bdf8" font-size="7.8">③ A出口:開・V先端:閉・V液面:開＋運転</text>
-        <text id="note-5" x="8" y="75" fill="#38bdf8" font-size="7.8">   →75%でポンプ停止→V液面調整「閉」</text>
-        <text id="note-6" x="8" y="87" fill="#34d399" font-size="7.8">④ V先端:開・青上で血液側プライミング</text>
-        <text id="note-7" x="8" y="99" fill="#34d399" font-size="7.8">⑤ 正位(赤上)へ反転→透析液側向流充填</text>
-        <text id="note-8" x="8" y="111" fill="#fca5a5" font-size="7.8">⑥ 全閉→腕の動脈・静脈穿刺針へ接続</text>
-        <text x="8" y="152" fill="#64748b" font-size="7.2" font-weight="bold">BY KARIAGEPOMPADOUR</text>
+      <g id="monitor-notes" transform="translate(12, 244)">
+        <rect x="0" y="0" width="151" height="168" rx="8" fill="#0f172a" stroke="#334155"/>
+        <text id="note-t1" x="7" y="13" fill="#fbbf24" font-size="7.3" font-weight="bold">📌 日本透析医会 感染予防GL(六訂版)</text>
+        <text id="note-t2" x="7" y="23" fill="#fbbf24" font-size="7.3" font-weight="bold">・日本透析医学会 指導マニュアル[第6版]</text>
+        <text id="note-1" x="7" y="36" fill="#38bdf8" font-size="7.5">① A先端:開＋ポンプ運転→先端充填→閉</text>
+        <text id="note-2" x="7" y="48" fill="#38bdf8" font-size="7.5">② A出口:閉＋A液面:開＋ポンプ運転</text>
+        <text id="note-3" x="7" y="60" fill="#38bdf8" font-size="7.5">   →75%でポンプ停止→A液面調整「閉」</text>
+        <text id="note-4" x="7" y="72" fill="#38bdf8" font-size="7.5">③ A出口:開・V先端:閉・V液面:開＋運転</text>
+        <text id="note-5" x="7" y="84" fill="#38bdf8" font-size="7.5">   →75%でポンプ停止→V液面調整「閉」</text>
+        <text id="note-6" x="7" y="96" fill="#34d399" font-size="7.5">④ V先端:開・青上で血液側プライミング</text>
+        <text id="note-7" x="7" y="108" fill="#34d399" font-size="7.5">⑤ 正位(赤上)へ反転→透析液側向流充填</text>
+        <text id="note-8" x="7" y="120" fill="#fca5a5" font-size="7.5">⑥ 全閉→腕の動脈・静脈穿刺針へ接続</text>
+        <text x="7" y="158" fill="#64748b" font-size="7.2" font-weight="bold">BY KARIAGEPOMPADOUR</text>
       </g>
     </g>
 
@@ -571,6 +595,8 @@
     </g>
 
     <g id="line-overlays-layer"></g>
+    <!-- レクチャー用の点滅丸リング描画レイヤー -->
+    <g id="lecture-layer" pointer-events="none"></g>
   </svg>
 </div>
 
@@ -589,12 +615,15 @@
   const lineOverlaysLayer = document.getElementById('line-overlays-layer');
   const dragWire = document.getElementById('drag-wire');
   const guideLayer = document.getElementById('guide-layer');
+  const lectureLayer = document.getElementById('lecture-layer');
   const selectedRing = document.getElementById('selected-port-ring');
 
   let currentLang = 'ja';      // 'ja' | 'en'
   let courseType = 'full';     // 'full' | 'level'
   let currentMode = 'saline';  // 'saline' | 'online'
   let showGuide = true;
+  let lectureActive = false;   // レクチャー（次の一手を丸で点滅案内）
+  let levelTrainingPassed = false;  // 液面作成訓練に合格済みか（レクチャーの終点判定用）
   let dialyzerInverted = false;
   let hasDraggedWire = false;
   let bloodPrimed = false;
@@ -638,6 +667,544 @@
     updateUI();
   }
 
+  function toggleLecture() {
+    lectureActive = !lectureActive;
+    const btn = document.getElementById('btn-lecture');
+    btn.classList.toggle('active', lectureActive);
+    playTone(lectureActive ? 740 : 420, 'sine', 0.08);
+    updateUI();
+  }
+
+  function getSvgElementCircle(el, pad = 12) {
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return null;
+    const p1 = getSVGPoint(rect.left, rect.top);
+    const p2 = getSVGPoint(rect.right, rect.bottom);
+    const cx = (p1.x + p2.x) / 2;
+    const cy = (p1.y + p2.y) / 2;
+    const r = Math.max(Math.abs(p2.x - p1.x), Math.abs(p2.y - p1.y)) / 2 + pad;
+    return { cx, cy, r };
+  }
+
+  // レクチャー用：クランプ名と「開／閉」案内をまとめて作る
+  const LECTURE_CLAMP_NAMES = {
+    fluid: ['補液/生食', 'Saline/Sub'], a: ['A側先端', 'A-Tip'], v: ['V先端', 'V-Tip'],
+    aout: ['Aチャン出口', 'A-Outlet'], apress: ['A液面調整', 'A-Level'], vpress: ['V液面調整', 'V-Level']
+  };
+  function lectureClampHint(key, wantOpen, whyJa, whyEn) {
+    const [ja, en] = LECTURE_CLAMP_NAMES[key];
+    return {
+      svgEl: document.getElementById(`clamp-${key}-bg`), pad: 12,
+      msg: t(`💡 レクチャー: ${whyJa}「${ja}」を「${wantOpen ? '開' : '閉'}」にしてください`,
+             `💡 Lecture: ${whyEn}${wantOpen ? 'OPEN' : 'SHUT'} the "${en}" clamp.`)
+    };
+  }
+  // reqs = [[key, 開にすべきならtrue], ...] の最初の食い違いを返す（なければ null）
+  function lectureClampFix(reqs, whyJa, whyEn) {
+    for (const [k, wantOpen] of reqs) if (clamps[k] !== wantOpen) return lectureClampHint(k, wantOpen, whyJa, whyEn);
+    return null;
+  }
+
+  function getNextLectureStep() {
+    const isConnected = (a, b) => connections.some(c => (c.from === a && c.to === b) || (c.from === b && c.to === a));
+
+    if (courseType === 'level' && levelTrainingPassed) {
+      return {
+        domEl: document.getElementById('btn-reset'),
+        msg: t('💡 レクチャー: 液面作成訓練は合格です！もう一度練習する場合は「リセット」を押してください',
+               '💡 Lecture: Level training passed! Click "Reset" to practice again.')
+      };
+    }
+
+    if (dialysisStarted) {
+      return {
+        domEl: document.getElementById('btn-reset'),
+        msg: t('💡 レクチャー: 治療開始まで完了しました！もう一度練習する場合は「リセット」を押してください',
+               '💡 Lecture: Dialysis started! Click "Reset" to practice again.')
+      };
+    }
+
+    if (readyForShunt) {
+      if (!isConnected('pump_from_a', 'shunt_a')) {
+        return {
+          svgEl: document.querySelector('.port-visual[data-port="shunt_a"]'),
+          pad: 14,
+          msg: t('💡 レクチャー: A側回路を「動脈側穿刺針(脱血)」へ繋ぎ替えてください',
+                 '💡 Lecture: Connect the Arterial line to the Arterial Needle.')
+        };
+      }
+      if (!isConnected('vchamber_out', 'shunt_v')) {
+        return {
+          svgEl: document.querySelector('.port-visual[data-port="shunt_v"]'),
+          pad: 14,
+          msg: t('💡 レクチャー: V側回路を「静脈側穿刺針(返血)」へ繋ぎ替えてください',
+                 '💡 Lecture: Connect the Venous line to the Venous Needle.')
+        };
+      }
+      if (dialyzerInverted) {
+        return {
+          svgEl: document.getElementById('dia-flip-btn'), pad: 12,
+          msg: t('💡 レクチャー: 治療中はダイアライザを正位（赤上）にします。「⇅」を押してください',
+                 '💡 Lecture: Keep the dialyzer upright (Red up) for treatment. Press "⇅".')
+        };
+      }
+      const shuntFix = lectureClampFix([['aout', true], ['apress', false], ['vpress', false]],
+        '治療開始の前に', 'Before starting, ');
+      if (shuntFix) return shuntFix;
+      if (!clamps.a) {
+        return {
+          svgEl: document.getElementById('clamp-a-bg'),
+          pad: 12,
+          msg: t('💡 レクチャー: 脱血できるよう「A側先端」クランプを「開」にしてください',
+                 '💡 Lecture: OPEN the "A-Tip" clamp for outflow.')
+        };
+      }
+      if (!clamps.v) {
+        return {
+          svgEl: document.getElementById('clamp-v-bg'),
+          pad: 12,
+          msg: t('💡 レクチャー: 返血できるよう「V先端」クランプを「開」にしてください',
+                 '💡 Lecture: OPEN the "V-Tip" clamp for return.')
+        };
+      }
+      if (clamps.fluid) {
+        return {
+          svgEl: document.getElementById('clamp-fluid-bg'),
+          pad: 12,
+          msg: t('💡 レクチャー: 治療開始時は「補液/生食」クランプを「閉」にしてください',
+                 '💡 Lecture: SHUT the "Saline/Sub" clamp before starting dialysis.')
+        };
+      }
+      return {
+        domEl: document.getElementById('btn-main-action'),
+        msg: t('💡 レクチャー: 準備完了です！右上の「🩸 透析開始（治療スタート）」を押してください',
+               '💡 Lecture: Ready! Click "🩸 Start Dialysis" at top right.')
+      };
+    }
+
+    if (primingCompleted) {
+      if (dialyzerInverted) {
+        return {
+          svgEl: document.getElementById('dia-flip-btn'),
+          pad: 12,
+          msg: t('💡 レクチャー: ダイアライザ右上の「⇅」を押して正位（赤上）に戻してください',
+                 '💡 Lecture: Flip dialyzer upright (Red up) using "⇅".')
+        };
+      }
+      if (clamps.fluid) {
+        return {
+          svgEl: document.getElementById('clamp-fluid-bg'),
+          pad: 12,
+          msg: t('💡 レクチャー: 接続前確認のため「補液/生食」クランプを「閉」にしてください',
+                 '💡 Lecture: SHUT "Saline/Sub" clamp before patient connection.')
+        };
+      }
+      if (clamps.a) {
+        return {
+          svgEl: document.getElementById('clamp-a-bg'),
+          pad: 12,
+          msg: t('💡 レクチャー: 接続前確認のため「A側先端」クランプを「閉」にしてください',
+                 '💡 Lecture: SHUT "A-Tip" clamp before patient connection.')
+        };
+      }
+      if (clamps.v) {
+        return {
+          svgEl: document.getElementById('clamp-v-bg'),
+          pad: 12,
+          msg: t('💡 レクチャー: 接続前確認のため「V先端」クランプを「閉」にしてください',
+                 '💡 Lecture: SHUT "V-Tip" clamp before patient connection.')
+        };
+      }
+      const readyFix = lectureClampFix([['apress', false], ['vpress', false], ['aout', true]],
+        '接続前確認のため', 'Before patient connection, ');
+      if (readyFix) return readyFix;
+      return {
+        domEl: document.getElementById('btn-main-action'),
+        msg: t('💡 レクチャー: 全クランプ閉鎖OK！右上の「✔ 患者接続準備チェック」を押してください',
+               '💡 Lecture: Clamps closed! Click "✔ Ready Check" at top right.')
+      };
+    }
+
+    if (bloodPrimed) {
+      if (dialyzerInverted) {
+        return {
+          svgEl: document.getElementById('dia-flip-btn'),
+          pad: 12,
+          msg: t('💡 レクチャー: 血液側プライミング完了！ダイアライザの「⇅」を押して正位（赤上）に戻してください',
+                 '💡 Lecture: Blood side primed! Flip dialyzer upright (Red up) using "⇅".')
+        };
+      }
+      return {
+        domEl: document.getElementById('btn-main-action'),
+        msg: t('💡 レクチャー: 正位（赤上）になりました！右上の「▶ 透析液側プライミング」を押してください',
+               '💡 Lecture: Upright (Red up)! Click "▶ Prime Dialysate" at top right.')
+      };
+    }
+
+    // パーツ装着・結線・先端充填・チャンバー液面作成（フル工程／液面作成訓練）
+    if (currentMode === 'saline' && !partsConfig.saline.snapped) {
+      return {
+        svgEl: document.getElementById('part-saline'),
+        pad: 14,
+        msg: t('💡 レクチャー: 「生食」バッグをドラッグして上部の生食ハンガーに装着してください',
+               '💡 Lecture: Drag the Saline bag onto the Saline Hanger.')
+      };
+    }
+    if (!partsConfig.pump.snapped) {
+      return {
+        svgEl: document.getElementById('part-pump'),
+        pad: 14,
+        msg: t('💡 レクチャー: 「血液ポンプ」パーツをドラッグして中央のポンプホルダーに装着してください',
+               '💡 Lecture: Drag the Blood Pump onto its holder.')
+      };
+    }
+    if (!partsConfig.achamber.snapped) {
+      return {
+        svgEl: document.getElementById('part-achamber'),
+        pad: 14,
+        msg: t('💡 レクチャー: 「Aチャンバ」をドラッグしてAチャンバホルダーに装着してください',
+               '💡 Lecture: Drag the A-Chamber onto its holder.')
+      };
+    }
+    if (!partsConfig.vchamber.snapped) {
+      return {
+        svgEl: document.getElementById('part-vchamber'),
+        pad: 14,
+        msg: t('💡 レクチャー: 「Vチャンバ」をドラッグしてVチャンバホルダーに装着してください',
+               '💡 Lecture: Drag the V-Chamber onto its holder.')
+      };
+    }
+    if (!partsConfig.dialyzer.snapped) {
+      return {
+        svgEl: document.getElementById('part-dialyzer'),
+        pad: 14,
+        msg: t('💡 レクチャー: 「ダイアライザ」をドラッグして右側のダイアライザホルダーに装着してください',
+               '💡 Lecture: Drag the Dialyzer onto its holder.')
+      };
+    }
+
+    const srcPort = currentMode === 'saline' ? 'saline_out' : 'online_sub_out';
+    if (!isConnected(srcPort, 'a_line_y_port')) {
+      return {
+        svgEl: document.querySelector(`.port-visual[data-port="${srcPort}"]`),
+        pad: 14,
+        msg: t('💡 レクチャー: 補液/生食ポートとA側ラインのY字ポートをドラッグまたは2タップで結線してください',
+               '💡 Lecture: Connect the Saline/Sub port to the A-line Y-Port.')
+      };
+    }
+    if (!isConnected('tip_a', 'pump_from_a')) {
+      return {
+        svgEl: document.querySelector('.port-visual[data-port="tip_a"]'),
+        pad: 14,
+        msg: t('💡 レクチャー: 「A先端 仮置き」ポートとポンプ入口側ポートを結線してください',
+               '💡 Lecture: Connect "A-Tip Holder" port to the pump arterial port.')
+      };
+    }
+    if (!isConnected('pump_to_achamber', 'achamber_in')) {
+      return {
+        svgEl: document.querySelector('.port-visual[data-port="pump_to_achamber"]'),
+        pad: 14,
+        msg: t('💡 レクチャー: ポンプ出口側ポートと「Aチャンバ」入口ポートを結線してください',
+               '💡 Lecture: Connect pump outlet port to A-Chamber inlet port.')
+      };
+    }
+    if (!isConnected('achamber_out', 'dia_arterial')) {
+      return {
+        svgEl: document.querySelector('.port-visual[data-port="achamber_out"]'),
+        pad: 14,
+        msg: t('💡 レクチャー: 「Aチャンバ」出口とダイアライザ血液側ポートを結線してください',
+               '💡 Lecture: Connect A-Chamber outlet to the dialyzer blood port.')
+      };
+    }
+    if (!isConnected('dia_venous', 'vchamber_in')) {
+      return {
+        svgEl: document.querySelector('.port-visual[data-port="dia_venous"]'),
+        pad: 14,
+        msg: t('💡 レクチャー: ダイアライザもう一方の血液側ポートと「Vチャンバ」入口を結線してください',
+               '💡 Lecture: Connect the other dialyzer blood port to V-Chamber inlet.')
+      };
+    }
+    if (!isConnected('vchamber_out', 'tip_v')) {
+      return {
+        svgEl: document.querySelector('.port-visual[data-port="tip_v"]'),
+        pad: 14,
+        msg: t('💡 レクチャー: 「Vチャンバ」出口と「V先端 廃液受け」ポートを結線してください',
+               '💡 Lecture: Connect V-Chamber outlet to "V-Tip Drain" port.')
+      };
+    }
+    if (!isConnected('vchamber_press', 'console_vpress')) {
+      return {
+        svgEl: document.querySelector('.port-visual[data-port="vchamber_press"]'),
+        pad: 14,
+        msg: t('💡 レクチャー: 「Vチャンバ」上部ポートと「静脈圧ポート」を結線してください',
+               '💡 Lecture: Connect V-Chamber top port to Venous Pressure Port.')
+      };
+    }
+    if (!isConnected('dialysate_in', 'dia_fluid_v_side') || !isConnected('dialysate_out', 'dia_fluid_a_side')) {
+      return {
+        svgEl: document.querySelector('.port-visual[data-port="dialysate_in"]'),
+        pad: 14,
+        msg: t('💡 レクチャー: 「透析液 IN / OUT」カプラーとダイアライザ透析液側ポートを結線してください',
+               '💡 Lecture: Connect Dialysate IN/OUT couplers to the dialyzer dialysate ports.')
+      };
+    }
+
+    // 補液/生食が閉じていると、先端充填も液面作成も一切進まない
+    if (!clamps.fluid) {
+      return lectureClampHint('fluid', true, '送液するため', 'To send priming fluid, ');
+    }
+
+    if (!aTipPrimed) {
+      if (!clamps.a) {
+        return {
+          svgEl: document.getElementById('clamp-a-bg'),
+          pad: 12,
+          msg: t('💡 レクチャー: まず「A側先端」クランプを「開」にして先端エア抜きを行ってください',
+                 '💡 Lecture: OPEN "A-Tip" clamp to de-air the arterial tip.')
+        };
+      }
+      if (!manualPumpRunning) {
+        return {
+          svgEl: document.getElementById('manual-pump-bg'),
+          pad: 14,
+          msg: t('💡 レクチャー: 「ポンプ: 停止中」をタップ（またはSpaceキー）して運転し、A側先端を充填してください',
+                 '💡 Lecture: Tap "Pump: STOPPED" (or Spacebar) to run pump and fill A-Tip.')
+        };
+      }
+    }
+
+    if (aTipPrimed && clamps.a && (levelA < 65 || levelV < 65)) {
+      return {
+        svgEl: document.getElementById('clamp-a-bg'),
+        pad: 12,
+        msg: t('💡 レクチャー: A側先端の充填完了！次は「A側先端」クランプを「閉」にしてAチャンバ液面作成へ進みます',
+               '💡 Lecture: A-Tip filled! SHUT "A-Tip" clamp to proceed to A-Chamber leveling.')
+      };
+    }
+
+    // Aチャンバ液面（目標 2/3〜3/4：65〜85%）
+    if (levelA < 65) {
+      if (clamps.aout) {
+        return {
+          svgEl: document.getElementById('clamp-aout-bg'),
+          pad: 12,
+          msg: t('💡 レクチャー: Aチャンバ液面を作るため「Aチャン出口」鉗子を「閉」にしてください',
+                 '💡 Lecture: SHUT "A-Outlet" forceps to build A-Chamber level.')
+        };
+      }
+      if (!clamps.apress) {
+        return {
+          svgEl: document.getElementById('clamp-apress-bg'),
+          pad: 12,
+          msg: t('💡 レクチャー: A液面調整のため「A液面調整」クランプを「開」にしてください',
+                 '💡 Lecture: OPEN "A-Level" clamp to adjust A-Chamber level.')
+        };
+      }
+      if (!manualPumpRunning) {
+        return {
+          svgEl: document.getElementById('manual-pump-bg'),
+          pad: 14,
+          msg: t('💡 レクチャー: 「ポンプ: 停止中」をタップ（またはSpaceキー）してAチャンバ液面を75%付近まで上げてください',
+                 '💡 Lecture: Tap "Pump: STOPPED" (or Spacebar) to raise A-Chamber level to ~75%.')
+        };
+      }
+      return {
+        svgEl: document.getElementById('achamber-liquid'),
+        pad: 22,
+        msg: t('💡 レクチャー: Aチャンバ液面上昇中（2/3〜3/4目安）です。目標に達したらポンプを「停止中」にしてください',
+               '💡 Lecture: A-Chamber level rising (target 2/3–3/4). STOP pump near 75%.')
+      };
+    }
+
+    if (levelA > 85) {
+      if (manualPumpRunning) {
+        return {
+          svgEl: document.getElementById('manual-pump-bg'),
+          pad: 14,
+          msg: t('💡 レクチャー: 液面が高すぎます。まず「ポンプ: 運転中」をタップして「停止中」にしてください',
+                 '💡 Lecture: Level too high. First STOP the pump.')
+        };
+      }
+      if (!clamps.apress) {
+        return lectureClampHint('apress', true, '液面を下げるため', 'To lower the level, ');
+      }
+      return {
+        svgEl: document.getElementById('level-down-bg'),
+        pad: 12,
+        msg: t('💡 レクチャー: 「▼ 液面下げ」をタップして適正範囲（2/3〜3/4）に調整してください',
+               '💡 Lecture: Tap "▼ Lower Level" to bring level into 2/3–3/4.')
+      };
+    }
+
+    if (clamps.apress) {
+      if (manualPumpRunning) {
+        return {
+          svgEl: document.getElementById('manual-pump-bg'),
+          pad: 14,
+          msg: t('💡 レクチャー: Aチャンバ液面OK！ポンプを「停止中」にしてから「A液面調整」を「閉」にしてください',
+                 '💡 Lecture: A-Chamber level OK! STOP the pump first, then SHUT "A-Level".')
+        };
+      }
+      return {
+        svgEl: document.getElementById('clamp-apress-bg'),
+        pad: 12,
+        msg: t('💡 レクチャー: 「A液面調整」クランプをタップして「閉」にしてください',
+               '💡 Lecture: Tap "A-Level" clamp to SHUT it.')
+      };
+    }
+
+    // Vチャンバ液面（目標 2/3〜3/4：65〜85%）
+    if (levelV < 65) {
+      if (!clamps.aout) {
+        return {
+          svgEl: document.getElementById('clamp-aout-bg'),
+          pad: 12,
+          msg: t('💡 レクチャー: V側へ送液するため「Aチャン出口」鉗子を「開」にしてください',
+                 '💡 Lecture: OPEN "A-Outlet" forceps to send fluid toward V-Chamber.')
+        };
+      }
+      if (clamps.v) {
+        return {
+          svgEl: document.getElementById('clamp-v-bg'),
+          pad: 12,
+          msg: t('💡 レクチャー: Vチャンバ液面を作るため「V先端」クランプを「閉」にしてください',
+                 '💡 Lecture: SHUT "V-Tip" clamp to build V-Chamber level.')
+        };
+      }
+      if (!clamps.vpress) {
+        return {
+          svgEl: document.getElementById('clamp-vpress-bg'),
+          pad: 12,
+          msg: t('💡 レクチャー: V液面調整のため「V液面調整」クランプを「開」にしてください',
+                 '💡 Lecture: OPEN "V-Level" clamp to adjust V-Chamber level.')
+        };
+      }
+      if (!manualPumpRunning) {
+        return {
+          svgEl: document.getElementById('manual-pump-bg'),
+          pad: 14,
+          msg: t('💡 レクチャー: 「ポンプ: 停止中」をタップ（またはSpaceキー）してVチャンバ液面を75%付近まで上げてください',
+                 '💡 Lecture: Tap "Pump: STOPPED" (or Spacebar) to raise V-Chamber level to ~75%.')
+        };
+      }
+      return {
+        svgEl: document.getElementById('vchamber-liquid'),
+        pad: 22,
+        msg: t('💡 レクチャー: Vチャンバ液面上昇中（2/3〜3/4目安）です。目標に達したらポンプを「停止中」にしてください',
+               '💡 Lecture: V-Chamber level rising (target 2/3–3/4). STOP pump near 75%.')
+      };
+    }
+
+    if (levelV > 85) {
+      if (manualPumpRunning) {
+        return {
+          svgEl: document.getElementById('manual-pump-bg'),
+          pad: 14,
+          msg: t('💡 レクチャー: V液面が高すぎます。まずポンプを「停止中」にしてください',
+                 '💡 Lecture: V-Chamber level too high. STOP the pump first.')
+        };
+      }
+      if (!clamps.vpress) {
+        return lectureClampHint('vpress', true, '液面を下げるため', 'To lower the level, ');
+      }
+      return {
+        svgEl: document.getElementById('level-down-bg'),
+        pad: 12,
+        msg: t('💡 レクチャー: 「▼ 液面下げ」をタップして適正範囲（2/3〜3/4）に調整してください',
+               '💡 Lecture: Tap "▼ Lower Level" to bring V-Chamber level into 2/3–3/4.')
+      };
+    }
+
+    if (clamps.vpress) {
+      if (manualPumpRunning) {
+        return {
+          svgEl: document.getElementById('manual-pump-bg'),
+          pad: 14,
+          msg: t('💡 レクチャー: Vチャンバ液面OK！ポンプを「停止中」にしてから「V液面調整」を「閉」にしてください',
+                 '💡 Lecture: V-Chamber level OK! STOP the pump first, then SHUT "V-Level".')
+        };
+      }
+      return {
+        svgEl: document.getElementById('clamp-vpress-bg'),
+        pad: 12,
+        msg: t('💡 レクチャー: 「V液面調整」クランプをタップして「閉」にしてください',
+               '💡 Lecture: Tap "V-Level" clamp to SHUT it.')
+      };
+    }
+
+    if (courseType === 'level') {
+      if (!clamps.aout) {
+        return {
+          svgEl: document.getElementById('clamp-aout-bg'),
+          pad: 12,
+          msg: t('💡 レクチャー: 仕上げに「Aチャン出口」鉗子を「開」に戻してください',
+                 '💡 Lecture: Reopen "A-Outlet" forceps to finish.')
+        };
+      }
+      const levelFix = lectureClampFix([['apress', false], ['vpress', false]], '仕上げに', 'To finish, ');
+      if (levelFix) return levelFix;
+      return {
+        domEl: document.getElementById('btn-main-action'),
+        msg: t('💡 レクチャー: 液面作成OK！右上の「✔ 液面作成 完了チェック」を押してください',
+               '💡 Lecture: Levels set! Click "✔ Check Chamber Levels" at top right.')
+      };
+    }
+
+    // フル工程：血液側プライミング前（逆さ青上・V先端開・A出口開）
+    if (!dialyzerInverted) {
+      return {
+        svgEl: document.getElementById('dia-flip-btn'),
+        pad: 12,
+        msg: t('💡 レクチャー: 血液側プライミングのエア抜きのため、ダイアライザの「⇅」を押して逆さ（青上）にしてください',
+               '💡 Lecture: Invert dialyzer (Blue up) using "⇅" for blood-side air removal.')
+      };
+    }
+    if (!clamps.v) {
+      return {
+        svgEl: document.getElementById('clamp-v-bg'),
+        pad: 12,
+        msg: t('💡 レクチャー: プライミング廃液を流すため「V先端」クランプを「開」にしてください',
+               '💡 Lecture: OPEN "V-Tip" clamp for priming drainage.')
+      };
+    }
+    const primeFix = lectureClampFix([['fluid', true], ['a', false], ['aout', true], ['apress', false], ['vpress', false], ['v', true]],
+      'プライミング開始の前に', 'Before priming, ');
+    if (primeFix) return primeFix;
+    return {
+      domEl: document.getElementById('btn-main-action'),
+      msg: t('💡 レクチャー: 血液側プライミングの準備完了！右上の「▶ 血液側プライミング」を押してください',
+             '💡 Lecture: Ready! Click "▶ Prime Blood Side" at top right.')
+    };
+  }
+
+  function renderLectureHighlight() {
+    lectureLayer.innerHTML = '';
+    document.querySelectorAll('.dom-lecture-blink').forEach(el => el.classList.remove('dom-lecture-blink'));
+
+    if (!lectureActive) return;
+    const hint = getNextLectureStep();
+    if (!hint) return;
+
+    if (hint.svgEl) {
+      const c = getSvgElementCircle(hint.svgEl, hint.pad || 12);
+      if (c) {
+        const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        ring.setAttribute('cx', c.cx);
+        ring.setAttribute('cy', c.cy);
+        ring.setAttribute('r', c.r);
+        ring.setAttribute('fill', 'rgba(251, 191, 36, 0.14)');
+        ring.setAttribute('stroke', '#ef4444');
+        ring.setAttribute('stroke-width', '4');
+        ring.setAttribute('class', 'lecture-ring');
+        lectureLayer.appendChild(ring);
+      }
+    }
+    if (hint.domEl) {
+      hint.domEl.classList.add('dom-lecture-blink');
+    }
+  }
+
   function refreshPhaseTexts() {
     const set = (id, s) => { document.getElementById(id).textContent = s; };
     if (isAnimating) return;
@@ -673,6 +1240,7 @@
     document.getElementById('course-level').textContent = t('液面作成訓練', 'Level Training');
     document.getElementById('mode-saline').textContent = t('生食プライミング', 'Saline Priming');
     document.getElementById('mode-online').textContent = t('オンライン(生食なし)', 'Online (No Saline)');
+    document.getElementById('btn-lecture').textContent = t('💡 レクチャー', '💡 Lecture');
     document.getElementById('btn-guide').textContent = showGuide ? t('ガイド: ON', 'Guide: ON') : t('ガイド: OFF', 'Guide: OFF');
     document.getElementById('btn-undo').textContent = t('↩ 戻す', '↩ Undo');
     document.getElementById('btn-reset').textContent = t('リセット', 'Reset');
@@ -741,7 +1309,8 @@
     document.getElementById('lbl-mon-4').textContent = t('4. Vチャンバ (2/3〜3/4)', '4. V-Chamber (2/3–3/4)');
     document.getElementById('lbl-mon-5').textContent = t('5. 透析液側(向流充填)', '5. Dialysate Side Fill');
 
-    document.getElementById('note-t').textContent = t('📌 ポンプON/OFF活用手順', '📌 Pump ON/OFF Leveling Steps');
+    document.getElementById('note-t1').textContent = t('📌 日本透析医会 感染予防GL(六訂版)', '📌 JADP Infection Control GL (6th Ed.)');
+    document.getElementById('note-t2').textContent = t('・日本透析医学会 指導マニュアル[第6版]', ' & JSDT Training Manual (6th Ed.)');
     document.getElementById('note-1').textContent = t('① A先端:開＋ポンプ運転→先端充填→閉', '1. Open A-Tip -> Fill Tip -> Close');
     document.getElementById('note-2').textContent = t('② A出口:閉＋A液面:開＋ポンプ運転', '2. Close A-Out, Open A-Lvl, Run');
     document.getElementById('note-3').textContent = t('   →75%でポンプ停止→A液面調整「閉」', '   -> Stop at 75% -> Close A-Level');
@@ -832,7 +1401,6 @@
     updateChamberVisuals(); renderTubes(); updateUI();
   }
 
-  // リアルタイム流体・液面シミュレーションループ（120msごと：目盛りを目視してポンプ停止しやすい適度な速度）
   setInterval(() => {
     if (isAnimating || bloodPrimed || dialysisStarted) return;
     let changed = false;
@@ -842,7 +1410,6 @@
       ? (partsConfig.saline.snapped && isConnected('saline_out', 'a_line_y_port'))
       : isConnected('online_sub_out', 'a_line_y_port');
 
-    // 1. A側先端（Y字〜A先端）のエア抜き・充填（重力またはポンプ運転で即充填）
     if (sourceReady && isConnected('tip_a', 'pump_from_a') && clamps.fluid && clamps.a && !aTipPrimed) {
       aTipPrimed = true;
       changed = true;
@@ -854,7 +1421,6 @@
       isConnected('pump_to_achamber', 'achamber_in') &&
       partsConfig.pump.snapped && partsConfig.achamber.snapped;
 
-    // 2. Aチャンバー液面上昇（ポンプ運転中 ＋ 補液開 ＋ A先端閉 ＋ A出口(鉗子)閉 ＋ A液面調整開）
     if (manualPumpRunning && aPathReady && clamps.fluid && !clamps.a && !clamps.aout && clamps.apress) {
       if (levelA < 100) {
         levelA = Math.min(100, levelA + 3);
@@ -865,7 +1431,6 @@
       }
     }
 
-    // 3. Vチャンバー液面上昇（ポンプ運転中 ＋ V経路結線済み ＋ Aチャンバ液面形成済み ＋ A出口開 ＋ V先端閉 ＋ V液面調整開）
     const vPathReady = aPathReady &&
       isConnected('achamber_out', 'dia_arterial') &&
       isConnected('dia_venous', 'vchamber_in') &&
@@ -975,9 +1540,9 @@
       monitorPanel.setAttribute('transform', 'translate(890, 20)');
       monitorBg.setAttribute('width', '175');
       monitorBg.setAttribute('height', '423');
-      monitorNotes.setAttribute('transform', 'translate(12, 248)');
+      monitorNotes.setAttribute('transform', 'translate(12, 244)');
       monitorNotes.querySelector('rect').setAttribute('width', '151');
-      monitorNotes.querySelector('rect').setAttribute('height', '164');
+      monitorNotes.querySelector('rect').setAttribute('height', '168');
 
       desktopHelp.setAttribute('visibility', 'visible');
     }
@@ -995,6 +1560,7 @@
     requestAnimationFrame(() => {
       renderTubes();
       updateSelectedPortRing();
+      renderLectureHighlight();
     });
   }
 
@@ -1765,7 +2331,6 @@
       }
     });
 
-    // 赤いA側チューブの線上に直接水色のY字ポートを配置（接続座標と100%一致）
     const yCenter = getPortCenter('a_line_y_port');
     if (yCenter) {
       const yGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -1781,7 +2346,6 @@
       vis.setAttribute('stroke-width', '2');
 
       const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      // 腕の穿刺針へ繋ぎ替えた後はラベルが腕パネルに重なるので右側に出す
       const onShunt = connections.some(c => (c.from === 'shunt_a' && c.to === 'pump_from_a') || (c.to === 'shunt_a' && c.from === 'pump_from_a'));
       lbl.setAttribute('x', onShunt ? '12' : '-12'); lbl.setAttribute('y', onShunt ? '-10' : '-12');
       lbl.setAttribute('fill', '#0369a1');
@@ -1874,8 +2438,20 @@
     Object.entries(slotLabels).forEach(([k, ids]) => ids.forEach(id =>
       document.getElementById(id).setAttribute('visibility', partsConfig[k].snapped ? 'hidden' : 'visible')));
 
+    if (lectureActive) {
+      // ⚠️ の警告（液面過多・流出など）が出ている時は、警告を先に見せてからレクチャーを続ける
+      const alarmMsg = statusBar.classList.contains('leak-alert') && /⚠️|🚨/.test(statusMsg.textContent) ? statusMsg.textContent : '';
+      statusBar.classList.toggle('leak-alert', !!alarmMsg);
+      statusBar.classList.toggle('lecture-mode', !alarmMsg);
+      const hint = getNextLectureStep();
+      if (hint && hint.msg) statusMsg.textContent = alarmMsg ? `${alarmMsg} ／ ${hint.msg}` : hint.msg;
+    } else {
+      statusBar.classList.remove('lecture-mode');
+    }
+    renderLectureHighlight();
+
     guideLayer.innerHTML = '';
-    if (!showGuide || bloodPrimed) return;
+    if (!showGuide || lectureActive || bloodPrimed) return;
     if (currentMode === 'saline' && !partsConfig.saline.snapped) guideLayer.innerHTML += '<rect x="50" y="64" width="64" height="86" rx="8" fill="none" stroke="#38bdf8" stroke-width="3" class="guide-highlight"/>';
     if (!partsConfig.pump.snapped) guideLayer.innerHTML += '<circle cx="170" cy="220" r="42" fill="none" stroke="#38bdf8" stroke-width="3" class="guide-highlight"/>';
     if (!partsConfig.achamber.snapped) guideLayer.innerHTML += '<rect x="235" y="165" width="48" height="108" rx="8" fill="none" stroke="#38bdf8" stroke-width="3" class="guide-highlight"/>';
@@ -1941,6 +2517,7 @@
       playTone(523, 'sine', 0.1);
       setTimeout(() => playTone(659, 'sine', 0.1), 110);
       setTimeout(() => playTone(784, 'sine', 0.15), 220);
+      levelTrainingPassed = true;
       showModal('success', t('🎉 液面作成訓練 合格！', '🎉 Chamber Level Training Passed!'), t(`
         <p>血液ポンプの運転/停止とクランプ・鉗子操作を使いこなし、動・静脈チャンバー液面（2/3〜3/4）を完璧に作成できました！</p>
         <ul>
@@ -2194,14 +2771,14 @@
     setTimeout(() => playTone(1046, 'sine', 0.3), 340);
 
     showModal('success', t('🎉 血液透析 治療開始完了（完全クリア）！', '🎉 Hemodialysis Started Successfully!'), t(`
-      <p>回路の組み立てから先端エア抜き、チャンバー液面作成（2/3〜3/4）、血液側・透析液側プライミング、AVF穿刺針への直接繋ぎ替えまで、すべての工程が完璧に完了しました！</p>
+      <p>回路の組み立てから先端エア抜き、チャンバー液面作成（2/3〜3/4）、血液側・透析液側プライミング、AVF穿刺針への直接繋ぎ替えまで、<strong>日本透析医会「透析施設における標準的な透析操作と感染予防に関するガイドライン（六訂版）」</strong>および<strong>日本透析医学会「透析専門研修指導マニュアル［第6版］」</strong>の考え方に沿って完了しました！</p>
       <ul>
         <li><strong>プライミング方式：</strong> ${currentMode === 'saline' ? '生理食塩水プライミング' : 'オンライン（生食レス）プライミング'}</li>
-        <li><strong>チャンバー液面：</strong> A側 ${Math.round(levelA)}% / V側 ${Math.round(levelV)}%（ガイドライン基準 2/3〜3/4 適正維持）</li>
+        <li><strong>チャンバー液面：</strong> A側 ${Math.round(levelA)}% / V側 ${Math.round(levelV)}%（基準 2/3〜3/4 適正維持）</li>
         <li><strong>体外循環・透析液：</strong> 血液循環（QB 200）＆透析液向流循環（QD 500）正常稼働中</li>
       </ul>
     `, `
-      <p>All steps from circuit assembly, distal tip de-airing, and chamber leveling (2/3–3/4) to blood/dialysate priming and AVF needle connection have been completed safely!</p>
+      <p>All steps from circuit assembly, distal tip de-airing, and chamber leveling (2/3–3/4) to blood/dialysate priming and AVF needle connection have been completed safely, aligned with the <strong>Japanese Association of Dialysis Physicians Guidelines (6th ed.)</strong> and the <strong>Japanese Society for Dialysis Therapy Specialist Training Manual (6th ed.)</strong>!</p>
       <ul>
         <li><strong>Priming Mode:</strong> ${currentMode === 'saline' ? 'Saline Priming' : 'Online Priming'}</li>
         <li><strong>Chamber Levels:</strong> A-Chamber ${Math.round(levelA)}% / V-Chamber ${Math.round(levelV)}% (Optimal 2/3–3/4)</li>
@@ -2221,6 +2798,7 @@
   function closeModal() { document.getElementById('result-modal').style.display = 'none'; }
 
   function resetGame() {
+    levelTrainingPassed = false;
     if (isAnimating) return;
     connections.length = 0;
     dialyzerInverted = false;
