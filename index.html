@@ -452,7 +452,7 @@
         <text id="note-6" x="7" y="96" fill="#34d399" font-size="7.5">④ V先端:開・青上で血液側プライミング</text>
         <text id="note-7" x="7" y="108" fill="#34d399" font-size="7.5">⑤ 正位(赤上)へ反転→透析液側向流充填</text>
         <text id="note-8" x="7" y="120" fill="#fca5a5" font-size="7.5">⑥ 全閉→腕の動脈・静脈穿刺針へ接続</text>
-        <text x="7" y="158" fill="#64748b" font-size="7.2" font-weight="bold">BY KARIAGEPOMPADOUR</text>
+        <text x="7" y="158" fill="#64748b" font-size="7.2" font-weight="bold">BY KARIAGEPOMPADOUR · <tspan id="app-version-label"></tspan></text>
       </g>
     </g>
 
@@ -616,6 +616,31 @@
 </div>
 
 <script>
+  // ===== 版番号と、開いたときの最新版チェック =====
+  // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
+  const APP_VERSION = '2026-12-06a';
+  (function checkForNewerVersion() {
+    document.addEventListener('DOMContentLoaded', () => {
+      const lbl = document.getElementById('app-version-label');
+      if (lbl) lbl.textContent = 'v' + APP_VERSION;
+    });
+    // 新版へ切り替えるときに付けた ?v=… は、表示後にアドレス欄から消す
+    if (/[?&]v=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+    if (location.protocol === 'file:') return;          // 手元のファイルを直接開いたときは確認しない
+    // キャッシュを使わずに自分のページを取り寄せ、書かれている版番号と比べる（同じサイト内だけ・何も送らない）
+    fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
+      .then(r => (r.ok ? r.text() : ''))
+      .then(txt => {
+        const m = txt.match(/APP_VERSION = '([0-9a-z-]+)'/);
+        if (!m || m[1] === APP_VERSION) return;           // 最新版なら何もしない
+        try {                                             // 読み直しは1つの版につき1回だけ（繰り返さない）
+          if (sessionStorage.getItem('hdsim-update-tried') === m[1]) return;
+          sessionStorage.setItem('hdsim-update-tried', m[1]);
+        } catch (e) { return; }
+        location.replace(location.pathname + '?v=' + m[1] + location.hash);
+      })
+      .catch(() => {});                                   // 電波が悪い・オフラインのときはそのまま使う
+  })();
   const svg = document.getElementById('game-svg');
   const tubesLayer = document.getElementById('tubes-layer');
   const lineOverlaysLayer = document.getElementById('line-overlays-layer');
