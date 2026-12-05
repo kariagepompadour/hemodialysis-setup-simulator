@@ -474,9 +474,9 @@
       <!-- 1. 生食バッグ -->
       <g id="part-saline" class="draggable-part" data-part="saline" transform="translate(200, 492)">
         <rect x="0" y="0" width="52" height="72" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
-        <path d="M 4 26 Q 26 22 48 26 L 48 66 Q 48 70 44 70 L 8 70 Q 4 70 4 66 Z" fill="#38bdf8" opacity="0.75"/>
+        <rect id="saline-bag-liquid" x="4" y="24" width="44" height="46" rx="4" fill="#38bdf8" opacity="0.75"/>
         <text id="lbl-part-saline" x="26" y="44" fill="#0369a1" font-size="10" font-weight="bold" text-anchor="middle">生食</text>
-        <text x="26" y="56" fill="#0369a1" font-size="8.5" text-anchor="middle">1000mL</text>
+        <text id="saline-ml" x="26" y="56" fill="#0369a1" font-size="8.5" text-anchor="middle">1000mL</text>
         <circle class="port-visual" data-port="saline_out" cx="26" cy="74" r="7" fill="#00b4d8" stroke="#fff" stroke-width="2"/>
         <circle class="port-hit" data-port="saline_out" cx="26" cy="74" r="20" fill="transparent"/>
       </g>
@@ -594,7 +594,7 @@
       <g id="desktop-help-box" transform="translate(710, 488)">
         <rect x="0" y="0" width="335" height="86" rx="8" fill="#0f172a" stroke="#334155"/>
         <text id="help-t" x="12" y="19" fill="#38bdf8" font-size="11" font-weight="bold">💡 ポンプ運転/停止（Spaceキー対応）を使った片手液面調整</text>
-        <text id="help-1" x="12" y="36" fill="#cbd5e1" font-size="9.5">・ポンプを「運転中」にすると、開通したルートに沿って液面が上昇します</text>
+        <text id="help-1" x="12" y="36" fill="#cbd5e1" font-size="9.5">・ポンプを「運転中」にすると、生食が回路を満たしながら進み、チャンバに届くと液面が上昇します</text>
         <text id="help-2" x="12" y="52" fill="#cbd5e1" font-size="9.5">・適正75%に達したらポンプを「停止中」にしてからクランプを閉じてください</text>
         <text id="help-3" x="12" y="68" fill="#fbbf24" font-size="9.5">・PCではスペースキー（Space）でもポンプの運転／停止を切り替えられます</text>
       </g>
@@ -618,7 +618,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-06a';
+  const APP_VERSION = '2026-12-06b';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -669,6 +669,14 @@
   // 流体状態変数
   let aTipPrimed = false;
   let tipFill = 0;   // A側先端の落差充填の進み具合（ポンプ停止中だけ進む）
+  // 回路のどこまで生食が届いたか（0〜1）。ポンプが送った分だけ、上流から順に満ちていく
+  let srcFilled = false;                       // バッグ〜Y字〜ポンプ手前：補液を開ければ落差で満ちる
+  let fillPO = 0, fillAO = 0, fillDia = 0, fillDV = 0, fillVO = 0;
+  //  PO=ポンプ出口〜Aチャンバ  AO=Aチャンバ出口〜ダイアライザ  Dia=ダイアライザ血液側  DV=ダイアライザ〜Vチャンバ  VO=Vチャンバ〜V先端
+  let primeFlow = { tip: false, up: false, down: false, vout: false };   // いま流れている区間（線の流れる表示用）
+  let primeFlowKey = '';
+  const SALINE_BAG_ML = 1000;
+  let salineML = SALINE_BAG_ML;                // 生食バッグの残量（生食モードのみ）
   let levelA = 0;
   let levelV = 0;
   let manualPumpRunning = false;
@@ -1097,14 +1105,17 @@
         return {
           svgEl: document.getElementById('manual-pump-bg'),
           pad: 14,
-          msg: t('💡 レクチャー: 「ポンプ: 停止中」をタップ（またはSpaceキー）してAチャンバ液面を75%付近まで上げてください',
-                 '💡 Lecture: Tap "Pump: STOPPED" (or Spacebar) to raise A-Chamber level to ~75%.')
+          msg: tf('💡 レクチャー: 「ポンプ: 停止中」をタップ（またはSpaceキー）して、ポンプで生食を送って回路を満たしながら、Aチャンバ液面を75%付近まで上げてください',
+                 '💡 Lecture: Tap "Pump: STOPPED" (or Spacebar): the pump fills the circuit with saline and raises the A-Chamber level to ~75%.')
         };
       }
       return {
         svgEl: document.getElementById('achamber-liquid'),
         pad: 22,
-        msg: t('💡 レクチャー: Aチャンバ液面上昇中（2/3〜3/4目安）です。目標に達したらポンプを「停止中」にしてください',
+        msg: fillPO < 1
+          ? tf('💡 レクチャー: ポンプで生食を送り、Aチャンバまで回路を満たしています。届くと液面が上がり始めます',
+               '💡 Lecture: The pump is filling the line up to the A-Chamber. The level starts rising when saline arrives.')
+          : t('💡 レクチャー: Aチャンバ液面上昇中（2/3〜3/4目安）です。目標に達したらポンプを「停止中」にしてください',
                '💡 Lecture: A-Chamber level rising (target 2/3–3/4). STOP pump near 75%.')
       };
     }
@@ -1176,14 +1187,17 @@
         return {
           svgEl: document.getElementById('manual-pump-bg'),
           pad: 14,
-          msg: t('💡 レクチャー: 「ポンプ: 停止中」をタップ（またはSpaceキー）してVチャンバ液面を75%付近まで上げてください',
-                 '💡 Lecture: Tap "Pump: STOPPED" (or Spacebar) to raise V-Chamber level to ~75%.')
+          msg: tf('💡 レクチャー: 「ポンプ: 停止中」をタップ（またはSpaceキー）して、ダイアライザ〜Vチャンバを生食で満たしながら、Vチャンバ液面を75%付近まで上げてください',
+                 '💡 Lecture: Tap "Pump: STOPPED" (or Spacebar): saline fills the dialyzer and V-line and raises the V-Chamber level to ~75%.')
         };
       }
       return {
         svgEl: document.getElementById('vchamber-liquid'),
         pad: 22,
-        msg: t('💡 レクチャー: Vチャンバ液面上昇中（2/3〜3/4目安）です。目標に達したらポンプを「停止中」にしてください',
+        msg: fillDV < 1
+          ? tf('💡 レクチャー: 生食がダイアライザを通ってVチャンバへ向かっています。届くと液面が上がり始めます',
+               '💡 Lecture: Saline is passing through the dialyzer toward the V-Chamber. The level starts rising when it arrives.')
+          : t('💡 レクチャー: Vチャンバ液面上昇中（2/3〜3/4目安）です。目標に達したらポンプを「停止中」にしてください',
                '💡 Lecture: V-Chamber level rising (target 2/3–3/4). STOP pump near 75%.')
       };
     }
@@ -1452,7 +1466,7 @@
     document.getElementById('dia-txt-v').textContent = t('V側(青)', 'V (Blue)');
 
     document.getElementById('help-t').textContent = t('💡 ポンプ運転/停止（Spaceキー対応）を使った片手液面調整', '💡 Chamber Leveling with Pump ON/OFF (Space)');
-    document.getElementById('help-1').textContent = t('・ポンプを「運転中」にすると、開通したルートに沿って液面が上昇します', '• Turn Pump RUNNING to raise fluid level along the open pathway.');
+    document.getElementById('help-1').textContent = t('・ポンプを「運転中」にすると、生食が回路を満たしながら進み、チャンバに届くと液面が上昇します', '• RUN the pump: saline fills the circuit as it advances, and the level rises once it reaches a chamber');
     document.getElementById('help-2').textContent = t('・適正75%でポンプを「停止中」にしてからクランプを閉じます', '• Stop the pump at ~75%, then close the level-line clamp.');
     document.getElementById('help-3').textContent = t('・PCではスペースキー（Space）でもポンプの運転／停止を切り替えられます', '• On desktop, press Spacebar to toggle the pump.');
   }
@@ -1497,6 +1511,26 @@
       );
       return;
     }
+    if (!manualPumpRunning && !bloodPrimed) {
+      const isConnected = (a, b) => connections.some(c => (c.from === a && c.to === b) || (c.from === b && c.to === a));
+      if (clamps.a && isConnected('tip_a', 'pump_from_a')) {
+        playTone(220, 'sawtooth', 0.2);
+        showModal('error', t('⚠️ A側先端が「開」のままです', '⚠️ A-Tip Clamp Is Still OPEN'),
+          aTipPrimed
+            ? t('<p>このままポンプを回すと、開いたA側先端から<strong>空気を引き込みます</strong>。「A側先端」クランプを「閉」にしてから、ポンプを回してください。</p>',
+                '<p>Running the pump now would <strong>draw air in through the open A-tip</strong>. SHUT the "A-Tip" clamp, then run the pump.</p>')
+            : t('<p>A側先端は<strong>落差</strong>で満たします。ポンプは止めたまま、先端まで生食が満ちるのを待ってください（ポンプを回すと先端から空気を引き込みます）。</p>',
+                '<p>The A-tip fills <strong>by gravity</strong>. Keep the pump stopped until the tip is full (running it would draw air in through the tip).</p>'));
+        return;
+      }
+      if (levelA >= 65 && levelV < 65 && clamps.aout && clamps.apress) {
+        playTone(220, 'sawtooth', 0.2);
+        showModal('error', t('⚠️ 「A液面調整」が「開」のままです', '⚠️ "A-Level" Clamp Is Still OPEN'),
+          t('<p>Aチャンバの液面はできています。V側へ進む前に<strong>「A液面調整」クランプを「閉」</strong>にしてください（開いたままだとAチャンバの液面が保てません）。</p>',
+            '<p>The A-Chamber level is set. Before moving on to the V-side, <strong>SHUT the "A-Level" clamp</strong> (otherwise the A-Chamber level cannot be held).</p>'));
+        return;
+      }
+    }
     manualPumpRunning = !manualPumpRunning;
     updatePumpButtonVisual();
     applyStaticTranslations();
@@ -1530,15 +1564,26 @@
       ? (partsConfig.saline.snapped && isConnected('saline_out', 'a_line_y_port'))
       : isConnected('online_sub_out', 'a_line_y_port');
 
+    const flow = { tip: false, up: false, down: false, vout: false };
+    // バッグ〜Y字〜ポンプ手前は、補液を開ければ落差で満ちる
+    if (!sourceReady) { if (srcFilled) { srcFilled = false; changed = true; } }
+    else if (clamps.fluid && !srcFilled) { srcFilled = true; changed = true; }
+
     // A側先端は落差で満たす。ポンプが回っていると補液はポンプ側へ引かれ、先端は満たされない
-    if (sourceReady && isConnected('tip_a', 'pump_from_a') && clamps.fluid && clamps.a && !aTipPrimed && !manualPumpRunning) {
-      tipFill++;
+    if (sourceReady && isConnected('tip_a', 'pump_from_a') && clamps.fluid && clamps.a && !manualPumpRunning) {
+      flow.tip = true;
       lastFlowStep = Date.now(); startFlowSound();
-      if (tipFill >= 12) {   // 約1.5秒
-        aTipPrimed = true;
-        playTone(760, 'sine', 0.08);
+      if (!aTipPrimed) {
+        tipFill++;
+        useSaline(4);
+        if (tipFill >= 12) {   // 約1.5秒
+          aTipPrimed = true;
+          playTone(760, 'sine', 0.08);
+        }
+        changed = true;
+      } else {
+        useSaline(3);          // 満ちたあとも先端を開けたままだと、先端から流れ出し続ける
       }
-      changed = true;
     }
 
     const aPathReady = sourceReady &&
@@ -1546,15 +1591,15 @@
       isConnected('pump_to_achamber', 'achamber_in') &&
       partsConfig.pump.snapped && partsConfig.achamber.snapped;
 
-    if (manualPumpRunning && aPathReady && clamps.fluid && !clamps.a && !clamps.aout && clamps.apress) {
-      if (levelA < 100) {
-        levelA = Math.min(100, levelA + 3);
-        changed = true;
-        lastFlowStep = Date.now(); startFlowSound();
-        if (levelA >= 72 && levelA <= 78) {
-          playTone(880, 'sine', 0.05);
-        }
-      }
+    // ポンプが回ると、送った分だけポンプ出口から先が順に満ちていく。Aチャンバに届いたら液面が上がり始める
+    const pumpMoving = manualPumpRunning && aPathReady && clamps.fluid && !clamps.a;
+    if (pumpMoving && fillPO < 1) {
+      fillPO = Math.min(1, fillPO + 0.12);    // 約1秒でAチャンバに届く
+      flow.up = true; changed = true;
+    } else if (pumpMoving && !clamps.aout && clamps.apress && levelA < 100) {
+      levelA = Math.min(100, levelA + 3);
+      flow.up = true; changed = true;
+      if (levelA >= 72 && levelA <= 78) playTone(880, 'sine', 0.05);
     }
 
     const vPathReady = aPathReady &&
@@ -1563,16 +1608,23 @@
       isConnected('vchamber_press', 'console_vpress') &&
       partsConfig.vchamber.snapped && partsConfig.dialyzer.snapped;
 
-    if (manualPumpRunning && vPathReady && levelA >= 65 && clamps.fluid && !clamps.a && clamps.aout && !clamps.apress && !clamps.v && clamps.vpress) {
-      if (levelV < 100) {
+    // Aチャン出口を開けて回すと、Aチャンバ → ダイアライザ → Vチャンバへと満ちていく
+    if (pumpMoving && vPathReady && fillPO >= 1 && levelA >= 65 && clamps.aout && !clamps.apress) {
+      if (fillAO < 1) { fillAO = Math.min(1, fillAO + 0.2); flow.up = flow.down = true; changed = true; }
+      else if (fillDia < 1) { fillDia = Math.min(1, fillDia + 0.2); flow.up = flow.down = true; changed = true; }
+      else if (fillDV < 1) { fillDV = Math.min(1, fillDV + 0.2); flow.up = flow.down = true; changed = true; }
+      else if (!clamps.v && clamps.vpress && levelV < 100) {
         levelV = Math.min(100, levelV + 3);
-        changed = true;
-        lastFlowStep = Date.now(); startFlowSound();
-        if (levelV >= 72 && levelV <= 78) {
-          playTone(880, 'sine', 0.05);
-        }
+        flow.up = flow.down = true; changed = true;
+        if (levelV >= 72 && levelV <= 78) playTone(880, 'sine', 0.05);
+      } else if (clamps.v && isConnected('vchamber_out', 'tip_v')) {
+        flow.up = flow.down = flow.vout = true;                 // V先端（廃液受け）へ流れ出る
+        if (fillVO < 1) { fillVO = Math.min(1, fillVO + 0.25); changed = true; }
       }
     }
+    if (flow.up) { lastFlowStep = Date.now(); startFlowSound(); useSaline(7); }   // ポンプで送ると生食は速く減る
+    const key = `${flow.tip}${flow.up}${flow.down}${flow.vout}`;
+    if (key !== primeFlowKey) { primeFlowKey = key; primeFlow = flow; changed = true; }
 
     if (changed) {
       updateChamberVisuals();
@@ -1580,6 +1632,36 @@
       updateUI(true);
     }
   }, 120);
+
+  function updateSalineBag() {
+    const liq = document.getElementById('saline-bag-liquid');
+    const h = Math.max(0, Math.round(46 * salineML / SALINE_BAG_ML));
+    liq.setAttribute('y', 70 - h); liq.setAttribute('height', h);
+    document.getElementById('saline-ml').textContent = `${Math.max(0, Math.round(salineML))}mL`;
+  }
+  // 生食を使う（生食モードのみ）。空になったらポンプを止めて、新しいバッグに交換したことを知らせる
+  function useSaline(ml) {
+    if (currentMode !== 'saline' || salineML <= 0) return;
+    salineML = Math.max(0, salineML - ml);
+    updateSalineBag();
+    if (salineML <= 0) replaceSalineBag(true);
+  }
+  function replaceSalineBag(ranOut) {
+    manualPumpRunning = false;
+    updatePumpButtonVisual(); applyStaticTranslations();
+    salineML = SALINE_BAG_ML;
+    updateSalineBag();
+    playTone(520, 'triangle', 0.18);
+    showModal('success', t('🧴 生食バッグを交換しました', '🧴 Saline Bag Replaced'),
+      (ranOut
+        ? t('<p>生食がなくなったので、新しい生食（1000mL）に交換しました。ポンプは止めてあります。</p>',
+            '<p>The saline bag ran out, so it was replaced with a new 1000 mL bag. The pump has been stopped.</p>')
+        : t('<p>血液側プライミングには生食が足りないので、新しい生食（1000mL）に交換しました。もう一度「▶ 血液側プライミング」を押してください。</p>',
+            '<p>Not enough saline left for blood-side priming, so a new 1000 mL bag was hung. Press "▶ Prime Blood Side" again.</p>')) +
+      t('<ul><li>実際には<strong>空になる前に交換</strong>します。空のままポンプを回すと、回路に空気が入ります。</li><li>ガイドラインでは、洗浄には生食液 <strong>1L 以上</strong>を用います。</li><li>先端を開けたまま流しっぱなしにすると、生食はすぐになくなります（床も濡れます）。</li></ul>',
+        '<ul><li>In practice, <strong>replace the bag before it runs dry</strong>: running the pump on an empty bag lets air into the circuit.</li><li>The guidelines call for <strong>at least 1 L</strong> of saline for flushing.</li><li>Leaving a tip open lets saline run out quickly (and wets the floor).</li></ul>'));
+    renderTubes(); updateUI(true);
+  }
 
   function updateChamberVisuals() {
     const aLiq = document.getElementById('achamber-liquid');
@@ -1963,7 +2045,7 @@
         );
       } else if (clamps.aout && !leakingA) {
         leakReason = tf(
-          '💡 Aチャンバ出口(鉗子)が「開」のため生食がダイアライザ側へ素通りしています！液面を作るには「Aチャン出口」を「閉」にしてください',
+          '💡 Aチャンバ出口(鉗子)が「開」だと、生食がダイアライザ側へ素通りして液面ができません！液面を作るには「Aチャン出口」を「閉」にしてください',
           '💡 A-Outlet is OPEN so fluid bypasses to the dialyzer! CLOSE "A-Outlet" forceps to create the A-Chamber level.'
         );
       }
@@ -1989,7 +2071,7 @@
       }
     }
 
-    if (visitedPorts.has('tip_v') && clamps.v && !leakingA) {
+    if (visitedPorts.has('tip_v') && clamps.v && !leakingA && fillVO >= 1 && primeFlow.vout) {
       activeExits.push('tip_v');
       leakingV = true;
       if (!leakReason) {
@@ -2048,6 +2130,10 @@
     }
     if (req.every(([k, open]) => clamps[k] === open)) {
       if (!manualPumpRunning) return null;   // 止まっている → 「ポンプを押すと上がる」案内に任せる
+      if ((levelA < 65 && fillPO < 1) || (levelA >= 65 && fillDV < 1)) {
+        return tf(`💧 ポンプで生食を送り、回路を満たしています。${phase}に届くと液面が上がり始めます`,
+                  `💧 The pump is filling the circuit with saline. The ${phase} level starts rising when it arrives.`);
+      }
       const lv = Math.round(levelA < 65 ? levelA : levelV);
       return t(`💧 ${phase}の液面が上がっています（${lv}%）。2/3〜3/4（65〜85%）に来たらポンプを「停止」してください`,
                `💧 ${phase} level rising (${lv}%). STOP the pump at 2/3–3/4 (65–85%).`);
@@ -2326,6 +2412,10 @@
       if (!isConnected('tip_a', 'pump_from_a')) {
         aTipPrimed = false; tipFill = 0;
       }
+      if (!isConnected('pump_to_achamber', 'achamber_in')) fillPO = 0;
+      if (!isConnected('achamber_out', 'dia_arterial')) fillAO = 0;
+      if (!isConnected('dia_venous', 'vchamber_in')) fillDV = 0;
+      if (!isConnected('vchamber_out', 'tip_v')) fillVO = 0;
       updateChamberVisuals();
     }
   }
@@ -2435,6 +2525,56 @@
     return g;
   }
 
+  // プライミング前の管の中身。上流→下流の向きに描き、満ちた割合だけ生食の色、残りは空の管
+  const EMPTY_TUBE = '#f8fafc', SALINE_TUBE = '#38bdf8';
+  function tubeCurve(up, down) {
+    const p1 = getPortCenter(up), p2 = getPortCenter(down);
+    if (!p1 || !p2) return null;
+    return { p1, p2, c: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 + 22 } };
+  }
+  function makeTubePath(p1, c, p2, fill, anim) {
+    const els = [];
+    const d = `M ${p1.x} ${p1.y} Q ${c.x} ${c.y}, ${p2.x} ${p2.y}`;
+    const mk = (stroke) => {
+      const e = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      e.setAttribute('d', d); e.setAttribute('fill', 'none'); e.setAttribute('stroke', stroke);
+      e.setAttribute('stroke-width', '4.5'); e.setAttribute('stroke-linecap', 'round'); e.style.pointerEvents = 'none';
+      return e;
+    };
+    els.push(mk(EMPTY_TUBE));
+    if (fill > 0) {
+      const f = mk(SALINE_TUBE);
+      if (fill >= 1 && anim) f.classList.add('flowing-saline');
+      else if (fill < 1) { f.setAttribute('pathLength', '1'); f.setAttribute('stroke-dasharray', `${fill} 1`); f.setAttribute('stroke-linecap', 'butt'); }
+      els.push(f);
+    }
+    return els;
+  }
+  function primingTubeInners(conn) {
+    if (bloodPrimed || dialysisStarted || isAnimating) return null;
+    const has = (a) => conn.from === a || conn.to === a;
+    const src = currentMode === 'saline' ? 'saline_out' : 'online_sub_out';
+    const tube = (up, down, fill, anim) => { const k = tubeCurve(up, down); return k ? makeTubePath(k.p1, k.c, k.p2, fill, anim) : null; };
+    if (has(src) && has('a_line_y_port')) return tube(src, 'a_line_y_port', srcFilled ? 1 : 0, primeFlow.tip || primeFlow.up);
+    if (has('tip_a') && has('pump_from_a')) {
+      // A先端〜ポンプの管を、Y字ポートの所で2本に分けて描く（Y字→先端／Y字→ポンプ）
+      const k = tubeCurve('tip_a', 'pump_from_a');
+      if (!k) return null;
+      const T = 0.35, L = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
+      const q1 = L(k.p1, k.c, T), q2 = L(k.c, k.p2, T), y = L(q1, q2, T);
+      const tipFillRatio = aTipPrimed ? 1 : Math.min(1, tipFill / 12);
+      return [
+        ...makeTubePath(y, q1, k.p1, tipFillRatio, primeFlow.tip),               // Y字 → A先端（落差）
+        ...makeTubePath(y, q2, k.p2, srcFilled ? 1 : 0, primeFlow.up)              // Y字 → ポンプ入口
+      ];
+    }
+    if (has('pump_to_achamber') && has('achamber_in')) return tube('pump_to_achamber', 'achamber_in', fillPO, primeFlow.up);
+    if (has('achamber_out') && has('dia_arterial')) return tube('achamber_out', 'dia_arterial', fillAO, primeFlow.down);
+    if (has('dia_venous') && has('vchamber_in')) return tube('dia_venous', 'vchamber_in', fillDV, primeFlow.down);
+    if (has('vchamber_out') && has('tip_v')) return tube('vchamber_out', 'tip_v', fillVO, primeFlow.vout);
+    return null;
+  }
+
   function renderTubes() {
     tubesLayer.innerHTML = '';
     lineOverlaysLayer.innerHTML = '';
@@ -2478,8 +2618,11 @@
 
       const inner = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       inner.setAttribute('d', d); inner.setAttribute('fill', 'none');
+      const primingInners = primingTubeInners(conn);   // プライミング前は、液が届いた所まで色を付ける
 
-      if (dialysisStarted && !isPressLine && dir && dir.isBlood) {
+      if (primingInners) {
+        // 下で inner の代わりに描く
+      } else if (dialysisStarted && !isPressLine && dir && dir.isBlood) {
         const isVenousBlood = ['dia_venous', 'vchamber_in', 'vchamber_out', 'shunt_v'].includes(conn.from) ||
                               ['dia_venous', 'vchamber_in', 'vchamber_out', 'shunt_v'].includes(conn.to);
         inner.setAttribute('stroke', isVenousBlood ? '#f87171' : '#dc2626');
@@ -2516,7 +2659,8 @@
 
       tubesLayer.appendChild(hitArea);
       tubesLayer.appendChild(outer);
-      tubesLayer.appendChild(inner);
+      if (primingInners) primingInners.forEach(el => tubesLayer.appendChild(el));
+      else tubesLayer.appendChild(inner);
 
       let clampKeyForLine = null;
       let tPos = 0.5;
@@ -2822,6 +2966,8 @@
       return;
     }
 
+    if (currentMode === 'saline' && salineML < 300) { replaceSalineBag(false); return; }
+
     isAnimating = true;
     manualPumpRunning = false;
     updatePumpButtonVisual();
@@ -2839,6 +2985,7 @@
     const timer = setInterval(() => {
       if (step < bars.length) {
         bars[step].setAttribute('width', '139');
+        useSaline(75);
         playTone(440 + step * 80, 'sine', 0.09);
         if (step === 2) { document.getElementById('dialyzer-liquid').setAttribute('opacity', '0.45'); }
         if (step === 3) { document.getElementById('lcd-vpress').textContent = '+60 mmHg'; }
@@ -2851,6 +2998,7 @@
         setTimeout(() => playTone(1046, 'sine', 0.18), 130);
         isAnimating = false;
         bloodPrimed = true;
+        fillPO = fillAO = fillDia = fillDV = fillVO = 1; srcFilled = true;
         renderTubes();
         updateUI();
         refreshPhaseTexts();
@@ -3055,6 +3203,10 @@
     selectedPortForTap = null;
     aTipPrimed = false;
     tipFill = 0;
+    srcFilled = false; fillPO = 0; fillAO = 0; fillDia = 0; fillDV = 0; fillVO = 0;
+    primeFlow = { tip: false, up: false, down: false, vout: false }; primeFlowKey = '';
+    salineML = SALINE_BAG_ML;
+    updateSalineBag();
     levelA = 0;
     levelV = 0;
     manualPumpRunning = false;
