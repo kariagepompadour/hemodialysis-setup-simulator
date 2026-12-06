@@ -64,6 +64,11 @@ Each time you turn the dialyzer with "⇅", a bubble shows which step that orien
 - Some units use the orientation as a check signal, e.g. a "primed" marker, or flipping it at the puncturer's check and at the double-check.
 - Keeping air out of the patient is the job of the V-chamber and the air detector, not the orientation.
 
+## 💡 Tip: Some Units Invert the A-Chamber
+
+- With conventional circuits, some units prime with the A-chamber upside down, explained as keeping air out of a wet-type dialyzer (preventing air block).
+- Some units use circuits with a V-chamber only. This app uses the JSDT standardized circuit (A- and V-chambers, each with a level line).
+
 ## Related Educational Tools
 - **[Virtual Anesthesia Machine — B. Braun Diapact CRRT Simulation (University of Florida)](https://vam.anest.ufl.edu/simulations/dialysissimulation.php):** Transparent schematic simulation of continuous renal replacement therapy (CVVH).
 - **[OPENPediatrics Peritoneal Dialysis Simulator](https://www.openpediatrics.org/assets/simulator/peritoneal-dialysis-simulator):** Virtual simulator for pediatric peritoneal dialysis procedures.

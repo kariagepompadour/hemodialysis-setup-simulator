@@ -644,7 +644,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-06z3';
+  const APP_VERSION = '2026-12-06z4';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -3525,6 +3525,11 @@
           <li>向きを確認の合図に使う施設もあります。例えば「プライミング済み」の目印にしたり、穿刺者の確認やダブルチェックのたびに返したりします。</li>
           <li>患者さんに空気を入れないのは、向きではなくVチャンバと気泡検知器の役目です。</li>
         </ul>
+        <p style="margin:8px 0 4px"><strong>💡 豆知識：Aチャンバを逆さにする施設も</strong></p>
+        <ul style="margin:0">
+          <li>従来型の回路では、Aチャンバを逆さにしてプライミングする施設があります。ウェット型ダイアライザにエアを入れない（エアブロックを防ぐ）ためと説明されています。</li>
+          <li>Vチャンバだけの回路（Aチャンバがない回路）を使う施設もあります。このアプリは、学会の標準化回路（A・Vチャンバとも液面調整ラインあり）で作っています。</li>
+        </ul>
       </div>
     `, `
       <p>All steps from circuit assembly, tip filling, blood-side flushing and chamber levels (2/3–3/4) to dialysate priming, anticoagulant connection and AVF needle connection have been completed safely, aligned with the <strong>Japanese Association of Dialysis Physicians Guidelines (6th ed.)</strong> and the <strong>Japanese Society for Dialysis Therapy Specialist Training Manual (6th ed.)</strong>!</p>
@@ -3541,6 +3546,11 @@
           <li>Some units have been told by the manufacturer that orientation does not change air removal. In practice, follow your product's insert and your unit's manual.</li>
           <li>Some units use the orientation as a check signal, e.g. a "primed" marker, or flipping it at the puncturer's check and at the double-check.</li>
           <li>Keeping air out of the patient is the job of the V-chamber and the air detector, not the orientation.</li>
+        </ul>
+        <p style="margin:8px 0 4px"><strong>💡 Tip: some units invert the A-chamber</strong></p>
+        <ul style="margin:0">
+          <li>With conventional circuits, some units prime with the A-chamber upside down, explained as keeping air out of a wet-type dialyzer (preventing air block).</li>
+          <li>Some units use circuits with a V-chamber only. This app uses the JSDT standardized circuit (A- and V-chambers, each with a level line).</li>
         </ul>
       </div>
     `));

@@ -65,6 +65,11 @@ English: [README.md](README.md)
 - 向きを確認の合図に使う施設もあります。例えば「プライミング済み」の目印にしたり、穿刺者の確認やダブルチェックのたびに返したりします。
 - 患者さんに空気を入れないのは、向きではなくVチャンバと気泡検知器の役目です。
 
+## 💡 豆知識：Aチャンバを逆さにする施設も
+
+- 従来型の回路では、Aチャンバを逆さにしてプライミングする施設があります。ウェット型ダイアライザにエアを入れない（エアブロックを防ぐ）ためと説明されています。
+- Vチャンバだけの回路（Aチャンバがない回路）を使う施設もあります。このアプリは、学会の標準化回路（A・Vチャンバとも液面調整ラインあり）で作っています。
+
 ## 参考・関連シミュレーター
 - **[Virtual Anesthesia Machine — B. Braun Diapact CRRT Simulation（フロリダ大学）](https://vam.anest.ufl.edu/simulations/dialysissimulation.php):** 持続的腎代替療法（CVVH）装置の内部構造を可視化したWebシミュレーション。
 - **[OPENPediatrics Peritoneal Dialysis Simulator](https://www.openpediatrics.org/assets/simulator/peritoneal-dialysis-simulator):** 小児腹膜透析手技を学べるバーチャルシミュレーター。
