@@ -644,7 +644,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-06z';
+  const APP_VERSION = '2026-12-06z2';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -2366,7 +2366,16 @@
     dialyzerInverted = !dialyzerInverted;
     applyDialyzerRotation();
     playTone(620, 'sine', 0.08);
-    requestAnimationFrame(() => { renderTubes(); updateSelectedPortRing(); updateUI(); });
+    requestAnimationFrame(() => {
+      renderTubes(); updateSelectedPortRing(); updateUI();
+      // 豆知識：その向きにする理由をひと言
+      showBubble(document.getElementById('dia-flip-btn'), dialyzerInverted
+        ? tf('<strong>💡 青（V側）が上＝血液側を洗う向き</strong><br>生食が下から上へ流れるので、空気が上の出口から抜けます。',
+             '<strong>💡 Blue (V-side) up = blood-side flush</strong><br>Saline flows upward, so air leaves through the top outlet.')
+        : t('<strong>💡 赤（A側）が上＝透析液側を満たす向き</strong><br>透析液は向流でV側の端から入るので、下から上へ満たして空気を抜きます。治療中の向きは製品の添付文書に従います。',
+            '<strong>💡 Red (A-side) up = dialysate-side fill</strong><br>Counter-current dialysate enters at the V end, so it fills upward and pushes air out. During treatment, follow the product\'s package insert.'),
+        6000);
+    });
   }
 
   function applyDialyzerRotation() {
@@ -3508,6 +3517,15 @@
         <li><strong>抗凝固薬：</strong> 洗浄充塡のあとにヘパリンを接続し、注入ポンプにセット済み</li>
         <li><strong>体外循環・透析液：</strong> 血液循環（QB 200）＆透析液向流循環（QD 500）正常稼働中</li>
       </ul>
+      <div style="margin-top:10px;padding:8px 10px;border:1px solid #fbbf24;border-radius:8px;background:rgba(251,191,36,0.08)">
+        <p style="margin:0 0 4px"><strong>💡 豆知識：ダイアライザの向き</strong></p>
+        <ul style="margin:0">
+          <li><strong>血液側の洗浄は青（V側）が上。</strong>生食が下から上へ流れるので、空気が出口から抜けます。</li>
+          <li><strong>透析液側の充填は赤（A側）が上。</strong>透析液は向流でV側の端から入るので、これも下から上へ満たして空気を抜きます。</li>
+          <li><strong>治療中の向きは、製品の添付文書に従います</strong>（例：日機装FDZは開始時にA側を上へ回す）。施設によっては、V側を上にしたまま治療したり、「プライミング済み」の目印にしたりしています。</li>
+          <li>患者さんに空気を入れないのは、向きではなくVチャンバと気泡検知器の役目です。向きの役目は、ダイアライザの中に空気を残さないことです。</li>
+        </ul>
+      </div>
     `, `
       <p>All steps from circuit assembly, tip filling, blood-side flushing and chamber levels (2/3–3/4) to dialysate priming, anticoagulant connection and AVF needle connection have been completed safely, aligned with the <strong>Japanese Association of Dialysis Physicians Guidelines (6th ed.)</strong> and the <strong>Japanese Society for Dialysis Therapy Specialist Training Manual (6th ed.)</strong>!</p>
       <ul>
@@ -3516,6 +3534,15 @@
         <li><strong>Anticoagulant:</strong> Heparin connected after priming and set in the syringe pump</li>
         <li><strong>Circulation:</strong> Blood (QB 200) & Counter-current Dialysate (QD 500) running normally</li>
       </ul>
+      <div style="margin-top:10px;padding:8px 10px;border:1px solid #fbbf24;border-radius:8px;background:rgba(251,191,36,0.08)">
+        <p style="margin:0 0 4px"><strong>💡 Tip: dialyzer orientation</strong></p>
+        <ul style="margin:0">
+          <li><strong>Blood-side flush: blue (V-side) up.</strong> Saline flows upward, so air leaves through the outlet.</li>
+          <li><strong>Dialysate-side fill: red (A-side) up.</strong> Counter-current dialysate enters at the V end, so it also fills upward and pushes air out.</li>
+          <li><strong>During treatment, follow the product's package insert</strong> (e.g. Nikkiso FDZ: turn the A-side up at the start). Some units keep the V-side up during treatment, or use it as a "primed" marker.</li>
+          <li>Keeping air out of the patient is the job of the V-chamber and the air detector, not the orientation. The orientation is about not leaving air inside the dialyzer.</li>
+        </ul>
+      </div>
     `));
   }
 

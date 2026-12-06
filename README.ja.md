@@ -56,6 +56,15 @@ English: [README.md](README.md)
 
 ---
 
+## 💡 豆知識：ダイアライザの向き
+
+アプリでは「⇅」でダイアライザの向きを変えるたびに、その向きにする理由を吹き出しで表示します。治療開始の完了画面にも同じ内容を載せています。
+
+- **血液側の洗浄は青（V側）が上。** 生食が下から上へ流れるので、空気が出口から抜けます。
+- **透析液側の充填は赤（A側）が上。** 透析液は向流でV側の端から入るので、これも下から上へ満たして空気を抜きます。
+- **治療中の向きは、製品の添付文書に従います**（例：日機装FDZは開始時にA側を上へ回す）。施設によっては、V側を上にしたまま治療したり、「プライミング済み」の目印にしたりしています。
+- 患者さんに空気を入れないのは、向きではなくVチャンバと気泡検知器の役目です。向きの役目は、ダイアライザの中に空気を残さないことです。
+
 ## 参考・関連シミュレーター
 - **[Virtual Anesthesia Machine — B. Braun Diapact CRRT Simulation（フロリダ大学）](https://vam.anest.ufl.edu/simulations/dialysissimulation.php):** 持続的腎代替療法（CVVH）装置の内部構造を可視化したWebシミュレーション。
 - **[OPENPediatrics Peritoneal Dialysis Simulator](https://www.openpediatrics.org/assets/simulator/peritoneal-dialysis-simulator):** 小児腹膜透析手技を学べるバーチャルシミュレーター。
