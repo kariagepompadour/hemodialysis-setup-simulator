@@ -17,6 +17,8 @@ English: [README.md](README.md)
 
 **公開デモ:** https://kariagepompadour.github.io/hemodialysis-setup-simulator/
 
+**不具合報告・ご意見:** アプリ上部の「📮 不具合報告」ボタン、または[こちらのフォーム](https://docs.google.com/forms/d/e/1FAIpQLSeFubPbCMs8x3hFxMKXE5KsN56Ke3uGzG4L-SAMbI5nE-nPog/viewform)から（個別のご返信はお約束できません）
+
 </td>
 <td valign="top" width="320">
 

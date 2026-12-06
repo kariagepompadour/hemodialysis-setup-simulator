@@ -16,6 +16,8 @@ With the widespread adoption of automated dialysis consoles, staff have fewer op
 
 **Live demo:** https://kariagepompadour.github.io/hemodialysis-setup-simulator/
 
+**Bug reports & feedback:** use the "📮 Feedback" button in the app, or [this form](https://docs.google.com/forms/d/e/1FAIpQLSeFubPbCMs8x3hFxMKXE5KsN56Ke3uGzG4L-SAMbI5nE-nPog/viewform) (we cannot promise individual replies)
+
 </td>
 <td valign="top" width="320">
 
