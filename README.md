@@ -57,12 +57,12 @@ With the widespread adoption of automated dialysis consoles, staff have fewer op
 
 ## 💡 Tip: Dialyzer Orientation
 
-Each time you turn the dialyzer with "⇅", a bubble explains why that orientation is used. The same tip appears on the treatment-start screen.
+Each time you turn the dialyzer with "⇅", a bubble shows which step that orientation is for. The same tip appears on the treatment-start screen.
 
-- **Blood-side flush: blue (V-side) up.** Saline flows upward, so air leaves through the outlet.
-- **Dialysate-side fill: red (A-side) up.** Counter-current dialysate enters at the V end, so it also fills upward and pushes air out.
-- **During treatment, follow the product's package insert** (e.g. Nikkiso FDZ: turn the A-side up at the start). Some units keep the V-side up during treatment, or use it as a "primed" marker.
-- Keeping air out of the patient is the job of the V-chamber and the air detector, not the orientation. The orientation is about not leaving air inside the dialyzer.
+- **Orientation rules vary by product and unit.** As a teaching tool, this app follows the Nikkiso FDZ package insert (blood-side flush with blue (V-side) up; turn the A-side up at the start of treatment). The ready check flags a dialyzer left blue-up for treatment.
+- Some units have been told by the manufacturer that orientation does not change air removal. In practice, follow your product's insert and your unit's manual.
+- Some units use the orientation as a check signal, e.g. a "primed" marker, or flipping it at the puncturer's check and at the double-check.
+- Keeping air out of the patient is the job of the V-chamber and the air detector, not the orientation.
 
 ## Related Educational Tools
 - **[Virtual Anesthesia Machine — B. Braun Diapact CRRT Simulation (University of Florida)](https://vam.anest.ufl.edu/simulations/dialysissimulation.php):** Transparent schematic simulation of continuous renal replacement therapy (CVVH).

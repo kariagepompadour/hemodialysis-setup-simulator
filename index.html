@@ -644,7 +644,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-06z2';
+  const APP_VERSION = '2026-12-06z3';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -2370,10 +2370,10 @@
       renderTubes(); updateSelectedPortRing(); updateUI();
       // 豆知識：その向きにする理由をひと言
       showBubble(document.getElementById('dia-flip-btn'), dialyzerInverted
-        ? tf('<strong>💡 青（V側）が上＝血液側を洗う向き</strong><br>生食が下から上へ流れるので、空気が上の出口から抜けます。',
-             '<strong>💡 Blue (V-side) up = blood-side flush</strong><br>Saline flows upward, so air leaves through the top outlet.')
-        : t('<strong>💡 赤（A側）が上＝透析液側を満たす向き</strong><br>透析液は向流でV側の端から入るので、下から上へ満たして空気を抜きます。治療中の向きは製品の添付文書に従います。',
-            '<strong>💡 Red (A-side) up = dialysate-side fill</strong><br>Counter-current dialysate enters at the V end, so it fills upward and pushes air out. During treatment, follow the product\'s package insert.'),
+        ? tf('<strong>💡 青（V側）が上：血液側を洗う向き</strong><br>このアプリは添付文書の手順に合わせ、血液側の洗浄は青を上にしています。向きの決まりは製品や施設で違います。',
+             '<strong>💡 Blue (V-side) up: blood-side flush</strong><br>This app follows the package insert: blue up for the blood-side flush. Rules differ by product and unit.')
+        : t('<strong>💡 赤（A側）が上：透析液側の充填と治療の向き</strong><br>このアプリでは、透析液側の充填と治療は赤を上にしています（治療は添付文書の手順どおり）。実際は、使う製品の添付文書と施設のマニュアルに従います。',
+            '<strong>💡 Red (A-side) up: dialysate fill and treatment</strong><br>In this app, the dialysate fill and treatment use red up (treatment as in the package insert). In practice, follow your product\'s insert and your unit\'s manual.'),
         6000);
     });
   }
@@ -3357,7 +3357,7 @@
     if (levelA < 65 || levelA > 78) errors.push(t(`・【液面】Aチャンバの液面が2/3〜3/4（65〜78%）に入っていません（現在 ${Math.round(levelA)}%）。`, `• [Level] A-Chamber level is outside 2/3–3/4 (65–78%) (now ${Math.round(levelA)}%).`));
     if (levelV < 65 || levelV > 78) errors.push(t(`・【液面】Vチャンバの液面が2/3〜3/4（65〜78%）に入っていません（現在 ${Math.round(levelV)}%）。`, `• [Level] V-Chamber level is outside 2/3–3/4 (65–78%) (now ${Math.round(levelV)}%).`));
 
-    if (dialyzerInverted) errors.push(t('・ダイアライザがまだ逆さ（V側青が上）のままです！ダイアライザ右上の「⇅」でA側（赤）を上にしてください。', '• Dialyzer is still inverted! Flip it upright (Red A-side UP).'));
+    if (dialyzerInverted) errors.push(t('・ダイアライザがまだ逆さ（V側青が上）のままです！ダイアライザ右上の「⇅」でA側（赤）を上にしてください。（向きの決まりは施設によってまちまちですが、このアプリは手順を教える教材なので、添付文書の手順に合わせて治療はA側を上にしています）', '• Dialyzer is still inverted! Flip it upright (Red A-side UP). (Practice varies by unit; as a teaching tool, this app follows the package insert: A-side up for treatment.)'));
     if (!heparinConnected) errors.push(t('・【抗凝固薬】抗凝固薬（ヘパリン）がまだ接続されていません。洗浄充塡のあと、「💉 抗凝固薬」をタップしてシリンジを注入ラインに接続し、注入ポンプにセットします。', '• [Anticoagulant] Heparin is not connected yet. After priming, tap "💉 Anticoagulant" to connect the syringe to the anticoagulant line and set it in the pump.'));
     if (clamps.fluid) errors.push(tf('・【クランプ不備】補液/生食ラインのクランプが開いたままです！「閉」にしてください。', '• [Clamp] Saline/Sub clamp is still OPEN. Close it.'));
     if (clamps.apress) errors.push(t('・【クランプ不備】A液面調整クランプが開いたままです！「閉」にしてください。', '• [Clamp] A-Level clamp is still OPEN. Close it.'));
@@ -3454,7 +3454,7 @@
     errors.push(...getCircuitBodyErrors());
     if (levelA < 65 || levelA > 78) errors.push(t(`・【液面】Aチャンバの液面が2/3〜3/4（65〜78%）に入っていません（現在 ${Math.round(levelA)}%）。`, `• [Level] A-Chamber level is outside 2/3–3/4 (65–78%) (now ${Math.round(levelA)}%).`));
     if (levelV < 65 || levelV > 78) errors.push(t(`・【液面】Vチャンバの液面が2/3〜3/4（65〜78%）に入っていません（現在 ${Math.round(levelV)}%）。`, `• [Level] V-Chamber level is outside 2/3–3/4 (65–78%) (now ${Math.round(levelV)}%).`));
-    if (dialyzerInverted) errors.push(t('・ダイアライザが逆さ（青上）です！A側（赤）を上にしてください。', '• Dialyzer is inverted! Flip it upright (Red A-side UP).'));
+    if (dialyzerInverted) errors.push(t('・ダイアライザが逆さ（青上）です！A側（赤）を上にしてください（このアプリは添付文書の手順に合わせています）。', '• Dialyzer is inverted! Flip it upright (Red A-side UP); this app follows the package insert.'));
     if (!heparinConnected) errors.push(t('・【抗凝固薬】抗凝固薬（ヘパリン）が接続されていません。', '• [Anticoagulant] Heparin is not connected.'));
     if (manualPumpRunning) errors.push(t('・【ポンプ】繋ぎ替えの間、血液ポンプは「停止中」にしておきます。「透析開始」でポンプが回り始めます。', '• [Pump] Keep the blood pump STOPPED while reconnecting. It starts when you press "Start Dialysis".'));
 
@@ -3520,10 +3520,10 @@
       <div style="margin-top:10px;padding:8px 10px;border:1px solid #fbbf24;border-radius:8px;background:rgba(251,191,36,0.08)">
         <p style="margin:0 0 4px"><strong>💡 豆知識：ダイアライザの向き</strong></p>
         <ul style="margin:0">
-          <li><strong>血液側の洗浄は青（V側）が上。</strong>生食が下から上へ流れるので、空気が出口から抜けます。</li>
-          <li><strong>透析液側の充填は赤（A側）が上。</strong>透析液は向流でV側の端から入るので、これも下から上へ満たして空気を抜きます。</li>
-          <li><strong>治療中の向きは、製品の添付文書に従います</strong>（例：日機装FDZは開始時にA側を上へ回す）。施設によっては、V側を上にしたまま治療したり、「プライミング済み」の目印にしたりしています。</li>
-          <li>患者さんに空気を入れないのは、向きではなくVチャンバと気泡検知器の役目です。向きの役目は、ダイアライザの中に空気を残さないことです。</li>
+          <li><strong>向きの決まりは、製品や施設によってまちまちです。</strong>このアプリは手順を教える教材なので、日機装FDZの添付文書の手順に合わせています（血液側の洗浄は青（V側）が上、治療開始時にA側を上へ）。</li>
+          <li>「向きで気泡の抜けは変わらない」とメーカーから説明を受けている施設もあります。実際の向きは、使う製品の添付文書と施設のマニュアルに従います。</li>
+          <li>向きを確認の合図に使う施設もあります。例えば「プライミング済み」の目印にしたり、穿刺者の確認やダブルチェックのたびに返したりします。</li>
+          <li>患者さんに空気を入れないのは、向きではなくVチャンバと気泡検知器の役目です。</li>
         </ul>
       </div>
     `, `
@@ -3537,10 +3537,10 @@
       <div style="margin-top:10px;padding:8px 10px;border:1px solid #fbbf24;border-radius:8px;background:rgba(251,191,36,0.08)">
         <p style="margin:0 0 4px"><strong>💡 Tip: dialyzer orientation</strong></p>
         <ul style="margin:0">
-          <li><strong>Blood-side flush: blue (V-side) up.</strong> Saline flows upward, so air leaves through the outlet.</li>
-          <li><strong>Dialysate-side fill: red (A-side) up.</strong> Counter-current dialysate enters at the V end, so it also fills upward and pushes air out.</li>
-          <li><strong>During treatment, follow the product's package insert</strong> (e.g. Nikkiso FDZ: turn the A-side up at the start). Some units keep the V-side up during treatment, or use it as a "primed" marker.</li>
-          <li>Keeping air out of the patient is the job of the V-chamber and the air detector, not the orientation. The orientation is about not leaving air inside the dialyzer.</li>
+          <li><strong>Orientation rules vary by product and unit.</strong> As a teaching tool, this app follows the Nikkiso FDZ package insert (blood-side flush with blue (V-side) up; turn the A-side up at the start of treatment).</li>
+          <li>Some units have been told by the manufacturer that orientation does not change air removal. In practice, follow your product's insert and your unit's manual.</li>
+          <li>Some units use the orientation as a check signal, e.g. a "primed" marker, or flipping it at the puncturer's check and at the double-check.</li>
+          <li>Keeping air out of the patient is the job of the V-chamber and the air detector, not the orientation.</li>
         </ul>
       </div>
     `));
