@@ -95,6 +95,7 @@
   .draggable-part { cursor: grab; }
   .draggable-part:active { cursor: grabbing; }
   .draggable-part.part-locked, .draggable-part.part-locked:active { cursor: default; }
+  #part-heparin.part-locked { cursor: pointer; }
   .port-hit { cursor: pointer; }
   .clamp-btn { cursor: pointer; }
   .line-clamp-schema { cursor: pointer; }
@@ -328,15 +329,13 @@
 
         <!-- 抗凝固薬（ヘパリン）シリンジポンプ：洗浄充塡（プライミング）が終わってから接続する。
              注入ラインは血液ポンプとAチャンバの間（空気を吸い込まない位置）にある -->
-        <g id="heparin-btn" class="manual-pump-btn" transform="translate(155, 276)" onclick="connectHeparin()">
+        <g id="heparin-btn" class="manual-pump-btn" transform="translate(155, 276)" onclick="heparinTap()">
           <rect id="heparin-bg" x="0" y="0" width="100" height="50" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 2"/>
           <text id="heparin-title" x="6" y="13" fill="#334155" font-size="8.6" font-weight="bold">💉 抗凝固薬</text>
-          <rect x="8" y="20" width="52" height="12" rx="2" fill="#ffffff" stroke="#64748b" stroke-width="1.2"/>
-          <rect id="heparin-liquid" x="10" y="22" width="36" height="8" fill="#fde68a"/>
-          <rect x="60" y="23" width="7" height="6" fill="#94a3b8"/>
-          <line x1="2" y1="26" x2="8" y2="26" stroke="#64748b" stroke-width="3"/>
-          <text id="heparin-drug" x="28" y="29" fill="#92400e" font-size="6.4" font-weight="bold" text-anchor="middle">ヘパリン</text>
-          <text id="heparin-status" x="94" y="44" fill="#64748b" font-size="7.8" font-weight="bold" text-anchor="end">未接続</text>
+          <!-- シリンジを置く場所（トレイの「ヘパリン」をここへ） -->
+          <rect id="heparin-slot" x="2" y="18" width="68" height="16" rx="3" fill="none" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 2"/>
+          <text id="heparin-slot-lbl" x="36" y="29" fill="#94a3b8" font-size="6.4" font-weight="bold" text-anchor="middle">シリンジポンプ</text>
+          <text id="heparin-status" x="94" y="44" fill="#64748b" font-size="7.8" font-weight="bold" text-anchor="end">未セット</text>
           <circle id="heparin-out" cx="50" cy="0" r="4.5" fill="#fde047" stroke="#fff" stroke-width="1.5" visibility="hidden"/>
         </g>
 
@@ -588,6 +587,17 @@
         <circle class="port-hit" data-port="vchamber_out" cx="23" cy="79" r="18" fill="transparent"/>
       </g>
 
+      <!-- 6. 抗凝固薬（ヘパリン）シリンジ：シリンジポンプに置き、プライミング後にタップで注入ラインへ接続、治療開始後にタップで注入開始 -->
+      <g id="part-heparin" class="draggable-part" data-part="heparin" transform="translate(628, 500)" onclick="heparinPartClick()">
+        <rect x="0" y="16" width="72" height="20" fill="transparent"/>
+        <text id="lbl-part-heparin" x="36" y="13" fill="#fde68a" font-size="8.5" font-weight="bold" text-anchor="middle">💉 抗凝固薬</text>
+        <rect x="8" y="20" width="52" height="12" rx="2" fill="#ffffff" stroke="#64748b" stroke-width="1.2"/>
+        <rect id="heparin-liquid" x="10" y="22" width="36" height="8" fill="#fde68a"/>
+        <rect x="60" y="23" width="7" height="6" fill="#94a3b8"/>
+        <line x1="2" y1="26" x2="8" y2="26" stroke="#64748b" stroke-width="3"/>
+        <text id="heparin-drug" x="28" y="29" fill="#92400e" font-size="6.4" font-weight="bold" text-anchor="middle">ヘパリン</text>
+      </g>
+
       <!-- 5. ダイアライザ -->
       <g id="part-dialyzer" class="draggable-part" data-part="dialyzer" transform="translate(610, 484)">
         <g id="dialyzer-rotatable">
@@ -644,7 +654,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-07d';
+  const APP_VERSION = '2026-12-08a';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -687,7 +697,9 @@
   let bloodPrimed = false;
   let primingCompleted = false;
   let readyForShunt = false;
-  let heparinConnected = false;   // 洗浄充塡のあと、抗凝固薬（ヘパリン）シリンジを注入ラインに接続（感染予防GL 第1章）
+  let heparinConnected = false;
+  let anticoagStarted = false;    // 治療開始後に抗凝固薬の注入を開始（初回量＋持続注入）→ ここで完全クリア
+  let heparinSnappedAt = 0;   // 洗浄充塡のあと、抗凝固薬（ヘパリン）シリンジを注入ラインに接続（感染予防GL 第1章）
   let dialysisStarted = false;
   let isAnimating = false;
   let lastLeakAlertKey = '';
@@ -1036,6 +1048,11 @@
       };
     }
 
+    if (dialysisStarted && !anticoagStarted) {
+      return { svgEl: document.getElementById('heparin-bg'), pad: 10,
+        msg: t('💡 レクチャー: 治療が始まりました。最後にシリンジポンプのヘパリンをタップして、抗凝固薬の注入を開始してください（初回量を入れて、続けて持続注入）',
+               '💡 Lecture: Treatment has started. Finally, tap the heparin in the syringe pump to start the anticoagulant (initial dose, then continuous infusion).') };
+    }
     if (dialysisStarted) {
       return {
         domEl: document.getElementById('btn-reset'),
@@ -1051,10 +1068,13 @@
     }
 
     if (readyForShunt) {
+      if (!heparinConnected && !partsConfig.heparin.snapped) return { svgEl: document.getElementById('part-heparin'), pad: 12,
+          msg: t('💡 レクチャー: 下のトレイの「💉 抗凝固薬（ヘパリン）」を、装置の「シリンジポンプ」の枠にドラッグして置いてください',
+                 '💡 Lecture: Drag "💉 Anticoagulant (Heparin)" from the tray onto the Syringe Pump slot on the console.') };
       if (!heparinConnected) {
         return { svgEl: document.getElementById('heparin-bg'), pad: 10,
-          msg: t('💡 レクチャー: 透析を始める前に、「💉 抗凝固薬（シリンジポンプ）」をタップしてヘパリンを接続してください',
-                 '💡 Lecture: Before starting dialysis, tap "💉 Anticoagulant (Syringe Pump)" to connect heparin.') };
+          msg: t('💡 レクチャー: 透析を始める前に、シリンジポンプのヘパリンをタップして注入ラインに接続してください',
+                 '💡 Lecture: Before starting dialysis, tap the heparin in the syringe pump to connect it to the anticoagulant line.') };
       }
       if (manualPumpRunning) {
         return {
@@ -1131,11 +1151,14 @@
                  '💡 Lecture: Flip dialyzer upright (Red up) using "⇅".')
         };
       }
+      if (!heparinConnected && !partsConfig.heparin.snapped) return { svgEl: document.getElementById('part-heparin'), pad: 12,
+          msg: t('💡 レクチャー: 下のトレイの「💉 抗凝固薬（ヘパリン）」を、装置の「シリンジポンプ」の枠にドラッグして置いてください',
+                 '💡 Lecture: Drag "💉 Anticoagulant (Heparin)" from the tray onto the Syringe Pump slot on the console.') };
       if (!heparinConnected) {
         return {
           svgEl: document.getElementById('heparin-bg'), pad: 10,
-          msg: t('💡 レクチャー: 洗浄充塡が終わりました。「💉 抗凝固薬（シリンジポンプ）」をタップして、ヘパリンを注入ラインに接続してください',
-                 '💡 Lecture: Priming is done. Tap "💉 Anticoagulant (Syringe Pump)" to connect heparin to the anticoagulant line.')
+          msg: t('💡 レクチャー: 洗浄充塡が終わりました。シリンジポンプのヘパリンをタップして、注入ラインに接続してください（注入は治療開始のあと）',
+                 '💡 Lecture: Priming is done. Tap the heparin in the syringe pump to connect it to the anticoagulant line (start the infusion after treatment begins).')
         };
       }
       if (clamps.fluid) {
@@ -1320,10 +1343,14 @@
     if (isAnimating) { setAnimatingTexts(); return; }
 
     let lcd;
-    if (dialysisStarted) {
+    if (dialysisStarted && !anticoagStarted && courseType !== 'level') {
+      lcd = [t('🩸 治療開始', '🩸 Treatment Started'), t('抗凝固薬が未開始', 'Anticoagulant not started'), t('シリンジポンプをタップ', 'Tap the syringe pump')];
+      set('status-msg', t('STEP5: 治療が始まりました。最後に「💉 抗凝固薬」（シリンジポンプのヘパリン）をタップして、注入を開始してください（初回量を入れて、続けて持続注入）',
+                          'STEP 5: Treatment has started. Finally, tap "💉 Anticoagulant" (the heparin in the syringe pump) to start the infusion: initial dose, then continuous.'));
+    } else if (dialysisStarted) {
       lcd = [t('🩸 血液透析 治療中', '🩸 Hemodialysis Active'), t('QB 200 / QD 500 循環中', 'QB 200 / QD 500 Flowing'), t('静脈圧 +95 mmHg 安定', 'Venous Press +95 mmHg OK')];
-      set('status-msg', t('🎉 完全クリア！回路組み → 先端充填 → 血液側の洗浄 → 液面調整 → 透析液側プライミング → AVF穿刺針接続 → 治療開始！',
-                          '🎉 Complete! Circuit setup, tip filling, blood-side flush, chamber levels, dialysate priming, and AVF connection complete!'));
+      set('status-msg', t('🎉 完全クリア！回路組み → 先端充填 → 血液側の洗浄 → 液面調整 → 透析液側プライミング → AVF穿刺針接続 → 治療開始 → 抗凝固薬の注入開始！',
+                          '🎉 Complete! Circuit setup, tip filling, blood-side flush, chamber levels, dialysate priming, AVF connection, treatment start and anticoagulant start complete!'));
     } else if (readyForShunt) {
       lcd = [t('STEP 4: シャントへ繋ぎ替え', 'STEP 4: Connect to AVF'), t('仮置きからA/Vラインを外し', 'Move A/V lines from holders'), t('腕の動脈・静脈穿刺針へ接続！', 'Connect to AVF Needles & Open')];
       set('status-msg', t('STEP4: 「A先端 仮置き」の回路先端→腕の「動脈側穿刺針」、「V先端 廃液受け」の回路先端→「静脈側穿刺針」へドラッグでつなぎ替え、A・V先端クランプ「開」！',
@@ -1335,8 +1362,8 @@
       set('status-msg', heparinConnected
         ? tf('STEP3: 血液側・透析液側とも充填完了、抗凝固薬も接続済み！ポンプを止め、Aチャン出口以外のクランプ（補液/生食・A/V液面調整・A/V先端）を「閉」にして「✔ 患者接続準備チェック」を押してください',
              'STEP 3: Both sides primed and heparin connected! Stop the pump, close every clamp except the A-Outlet (Saline/Sub, A/V-Level, A/V-Tip), then click "✔ Ready Check".')
-        : tf('STEP3: 血液側・透析液側とも充填完了！洗浄充塡が済んだので「💉 抗凝固薬」をタップしてヘパリンを接続→ポンプを止め、Aチャン出口以外のクランプを「閉」→「✔ 患者接続準備チェック」',
-             'STEP 3: Both sides primed! Tap "💉 Anticoagulant" to connect heparin, stop the pump, close every clamp except the A-Outlet, then "✔ Ready Check".'));
+        : tf('STEP3: 血液側・透析液側とも充填完了！洗浄充塡が済んだので、トレイの「💉 抗凝固薬」をシリンジポンプに置いてタップし、ヘパリンを接続→ポンプを止め、Aチャン出口以外のクランプを「閉」→「✔ 患者接続準備チェック」',
+             'STEP 3: Both sides primed! Set "💉 Anticoagulant" from the tray in the syringe pump and tap it to connect heparin, stop the pump, close every clamp except the A-Outlet, then "✔ Ready Check".'));
     } else if (courseType === 'level') {
       lcd = [t('液面調整コース', 'Level Course'), t('低い→ポンプで上げる', 'Low: run pump to raise'), t('高い→停止して▼で下げる', 'High: stop pump, ▼ to lower')];
       set('status-msg', t('【液面調整コース】A・Vチャンバの「液面調整」を「開」→低いときはポンプ運転で上げ、2/3〜3/4（65〜78%）で停止／高いときはポンプ停止で「▼ 液面下げ」→「閉」。両方できたら「✔ 液面 完了チェック」！',
@@ -1480,10 +1507,12 @@
 
   const partsConfig = {
     saline:   { el: document.getElementById('part-saline'),   deskX: 200, deskY: 492, mobX: 55,  mobY: 492, targetX: 201, targetY: 70,  snapped: false },
-    pump:     { el: document.getElementById('part-pump'),     deskX: 300, deskY: 490, mobX: 175, mobY: 490, targetX: 279, targetY: 184, snapped: false },
-    achamber: { el: document.getElementById('part-achamber'), deskX: 420, deskY: 488, mobX: 315, mobY: 488, targetX: 381, targetY: 180, snapped: false },
-    vchamber: { el: document.getElementById('part-vchamber'), deskX: 510, deskY: 488, mobX: 435, mobY: 488, targetX: 461, targetY: 180, snapped: false },
-    dialyzer: { el: document.getElementById('part-dialyzer'), deskX: 610, deskY: 484, mobX: 565, mobY: 484, targetX: 797, targetY: 134, snapped: false }
+    pump:     { el: document.getElementById('part-pump'),     deskX: 268, deskY: 490, mobX: 175, mobY: 490, targetX: 279, targetY: 184, snapped: false },
+    achamber: { el: document.getElementById('part-achamber'), deskX: 372, deskY: 488, mobX: 315, mobY: 488, targetX: 381, targetY: 180, snapped: false },
+    vchamber: { el: document.getElementById('part-vchamber'), deskX: 457, deskY: 488, mobX: 435, mobY: 488, targetX: 461, targetY: 180, snapped: false },
+    dialyzer: { el: document.getElementById('part-dialyzer'), deskX: 545, deskY: 484, mobX: 565, mobY: 484, targetX: 797, targetY: 134, snapped: false },
+    // 抗凝固薬は回路の部品ではないので、配置しなくても回路は組める（プライミング後に接続するときに必要）
+    heparin:  { el: document.getElementById('part-heparin'),  deskX: 628, deskY: 500, mobX: 496, mobY: 510, targetX: 300, targetY: 276, snapped: false, optional: true }
   };
 
   const connections = [];
@@ -1885,6 +1914,7 @@
       partsConfig.achamber.targetX = 236;
       partsConfig.vchamber.targetX = 316;
       partsConfig.dialyzer.targetX = 652;
+      partsConfig.heparin.targetX = 155;
 
       trayBg.setAttribute('x', '30');
       trayBg.setAttribute('y', '454');
@@ -1914,6 +1944,7 @@
       partsConfig.achamber.targetX = 381;
       partsConfig.vchamber.targetX = 461;
       partsConfig.dialyzer.targetX = 797;
+      partsConfig.heparin.targetX = 300;
 
       armPanel.setAttribute('transform', 'translate(16, 40)');
 
@@ -2449,7 +2480,7 @@
     if (e.target.closest('.clamp-btn, .dia-flip-btn, .line-clamp-schema, .manual-pump-btn')) return;
 
     const partTarget = e.target.closest('.draggable-part');
-    if (partTarget && bloodPrimed) return;
+    if (partTarget && bloodPrimed && partTarget.getAttribute('data-part') !== 'heparin') return;
     // 一度正しい場所に装着したパーツは外せない（途中で外すと回路や液面の扱いが複雑になるため）。リセットで戻る
     if (partTarget && partsConfig[partTarget.getAttribute('data-part')].snapped) return;
     if (partTarget) {
@@ -2497,6 +2528,7 @@
       if (Math.hypot(curX - cfg.targetX, curY - cfg.targetY) < 68) {
         cfg.el.setAttribute('transform', `translate(${cfg.targetX}, ${cfg.targetY})`);
         cfg.snapped = true;
+        if (activeDrag.id === 'heparin') heparinSnappedAt = Date.now();
         playTone(780, 'sine', 0.1);
       } else {
         cfg.snapped = false;
@@ -2656,7 +2688,7 @@
   const firstOpenClamp = () => CLAMP_ORDER.find(k => clamps[k]) || null;
 
   function allPartsPlaced() {
-    return Object.entries(partsConfig).every(([id, c]) => c.snapped || (id === 'saline' && currentMode !== 'saline'));
+    return Object.entries(partsConfig).every(([id, c]) => c.snapped || c.optional || (id === 'saline' && currentMode !== 'saline'));
   }
   function bubblePlacePartsFirst() {
     playTone(220, 'sawtooth', 0.15);
@@ -3265,6 +3297,10 @@
         pill1.className = 'pill done'; pill2.className = 'pill done'; pill3.className = 'pill done'; pill4.className = 'pill active';
         actionBtn.textContent = t('🩸 透析開始（治療スタート）', '🩸 Start Dialysis');
         actionBtn.className = 'action-btn btn-start-hd';
+      } else if (!anticoagStarted) {
+        pill1.className = 'pill done'; pill2.className = 'pill done'; pill3.className = 'pill done'; pill4.className = 'pill active';
+        actionBtn.textContent = t('💉 次：抗凝固薬の注入開始', '💉 Next: Start Anticoagulant');
+        actionBtn.className = 'action-btn btn-ready';
       } else {
         pill1.className = 'pill done'; pill2.className = 'pill done'; pill3.className = 'pill done'; pill4.className = 'pill done';
         actionBtn.textContent = t('✅ 透析治療中', '✅ Dialysis Active');
@@ -3307,7 +3343,8 @@
   }
 
   function runStepAction() {
-    if (isAnimating || dialysisStarted) return;
+    if (dialysisStarted) { if (!anticoagStarted && courseType !== 'level') { playTone(440, 'sine', 0.08); bubbleStartAnticoag(false); } return; }
+    if (isAnimating) return;
     if (courseType === 'level') {
       checkLevelTrainingComplete();
       return;
@@ -3365,7 +3402,7 @@
     const errs = [];
     const isConnected = (a, b) => connections.some(c => (c.from === a && c.to === b) || (c.from === b && c.to === a));
     const unmounted = Object.entries(partsConfig)
-      .filter(([k, c]) => !c.snapped && !(k === 'saline' && currentMode !== 'saline'));
+      .filter(([k, c]) => !c.snapped && !c.optional && !(k === 'saline' && currentMode !== 'saline'));
     if (unmounted.length) errs.push(t('・ホルダーから外れている部品があります。', '• One or more parts are not mounted.'));
     const pairs = [['pump_to_achamber','achamber_in'],['achamber_out','dia_arterial'],['dia_venous','vchamber_in'],
                    ['vchamber_press','console_vpress'],['dialysate_in','dia_fluid_v_side'],['dialysate_out','dia_fluid_a_side']];
@@ -3425,8 +3462,8 @@
       updateUI();
       refreshPhaseTexts();
       showModal('success', t('💧 血液側・透析液側 プライミング完了！', '💧 Blood & Dialysate Priming Complete!'), tf(
-        '<p>すべてのプライミング工程が完了しました。</p><ul><li>洗浄充塡が済んだので、<strong>「💉 抗凝固薬（シリンジポンプ）」をタップして、ヘパリンを注入ラインに接続</strong>します。</li><li>患者接続前の安全確認として、<strong>補液/生食・A液面調整・V液面調整・A側先端・V側先端のクランプをすべて「閉」</strong>にしてください（Aチャン出口は「開」のまま）。</li><li>その後、右上の<strong>「✔ 患者接続準備チェック」</strong>を押してください。</li></ul>',
-        '<p>All priming steps are complete.</p><ul><li>Priming is done, so <strong>tap "💉 Anticoagulant (Syringe Pump)" to connect heparin to the anticoagulant line</strong>.</li><li>For pre-connection safety, <strong>CLOSE Saline/Sub, A-Level, V-Level, A-Tip, and V-Tip clamps</strong> (keep A-Outlet OPEN).</li><li>Then click <strong>"✔ Ready Check"</strong>.</li></ul>'
+        '<p>すべてのプライミング工程が完了しました。</p><ul><li>洗浄充塡が済んだので、<strong>トレイの「💉 抗凝固薬」をシリンジポンプに置き、タップしてヘパリンを注入ラインに接続</strong>します（注入は治療開始のあと）。</li><li>患者接続前の安全確認として、<strong>補液/生食・A液面調整・V液面調整・A側先端・V側先端のクランプをすべて「閉」</strong>にしてください（Aチャン出口は「開」のまま）。</li><li>その後、右上の<strong>「✔ 患者接続準備チェック」</strong>を押してください。</li></ul>',
+        '<p>All priming steps are complete.</p><ul><li>Priming is done, so <strong>set "💉 Anticoagulant" from the tray in the syringe pump and tap it to connect heparin to the anticoagulant line</strong> (the infusion starts after treatment begins).</li><li>For pre-connection safety, <strong>CLOSE Saline/Sub, A-Level, V-Level, A-Tip, and V-Tip clamps</strong> (keep A-Outlet OPEN).</li><li>Then click <strong>"✔ Ready Check"</strong>.</li></ul>'
       ));
     }
   }
@@ -3438,7 +3475,7 @@
     if (levelV < 65 || levelV > 78) errors.push(t(`・【液面】Vチャンバの液面が2/3〜3/4（65〜78%）に入っていません（現在 ${Math.round(levelV)}%）。`, `• [Level] V-Chamber level is outside 2/3–3/4 (65–78%) (now ${Math.round(levelV)}%).`));
 
     if (dialyzerInverted) errors.push(t('・ダイアライザがまだ逆さ（V側青が上）のままです！ダイアライザ右上の「⇅」でA側（赤）を上にしてください。（向きの決まりは施設によってまちまちですが、このアプリは手順を教える教材なので、添付文書の手順に合わせて治療はA側を上にしています）', '• Dialyzer is still inverted! Flip it upright (Red A-side UP). (Practice varies by unit; as a teaching tool, this app follows the package insert: A-side up for treatment.)'));
-    if (!heparinConnected) errors.push(t('・【抗凝固薬】抗凝固薬（ヘパリン）がまだ接続されていません。洗浄充塡のあと、「💉 抗凝固薬」をタップしてシリンジを注入ラインに接続し、注入ポンプにセットします。', '• [Anticoagulant] Heparin is not connected yet. After priming, tap "💉 Anticoagulant" to connect the syringe to the anticoagulant line and set it in the pump.'));
+    if (!heparinConnected) errors.push(t('・【抗凝固薬】抗凝固薬（ヘパリン）がまだ接続されていません。洗浄充塡のあと、トレイの「💉 抗凝固薬」をシリンジポンプに置き、タップして注入ラインに接続します。', '• [Anticoagulant] Heparin is not connected yet. After priming, set "💉 Anticoagulant" from the tray in the syringe pump and tap it to connect it to the anticoagulant line.'));
     if (clamps.fluid) errors.push(tf('・【クランプ不備】補液/生食ラインのクランプが開いたままです！「閉」にしてください。', '• [Clamp] Saline/Sub clamp is still OPEN. Close it.'));
     if (clamps.apress) errors.push(t('・【クランプ不備】A液面調整クランプが開いたままです！「閉」にしてください。', '• [Clamp] A-Level clamp is still OPEN. Close it.'));
     if (clamps.vpress) errors.push(t('・【クランプ不備】V液面調整クランプが開いたままです！「閉」にしてください。', '• [Clamp] V-Level clamp is still OPEN. Close it.'));
@@ -3479,10 +3516,28 @@
     }
   }
 
+  // 置いたシリンジのタップ（ドラッグで置いた直後のクリックは無視）
+  function heparinPartClick() {
+    if (!partsConfig.heparin.snapped || Date.now() - heparinSnappedAt < 400) return;
+    heparinTap();
+  }
+  function heparinTap() {
+    if (isAnimating || courseType === 'level') return;
+    if (dialysisStarted) { startAnticoagulant(); return; }
+    connectHeparin();
+  }
   function connectHeparin() {
     if (isAnimating || dialysisStarted || courseType === 'level') return;
+    if (!partsConfig.heparin.snapped) {
+      playTone(220, 'sawtooth', 0.2);
+      showBubble(document.getElementById('heparin-bg'),
+        t('<strong>先にシリンジをセットします。</strong><br>下のトレイの「💉 抗凝固薬（ヘパリン）」を、ここ（シリンジポンプ）にドラッグして置きます。',
+          '<strong>Set the syringe first.</strong><br>Drag "💉 Anticoagulant (Heparin)" from the tray below onto this syringe pump.'));
+      return;
+    }
     if (heparinConnected) {
-      showBubble(document.getElementById('heparin-bg'), t('<strong>抗凝固薬は接続済みです。</strong>', '<strong>The anticoagulant is already connected.</strong>'));
+      showBubble(document.getElementById('heparin-bg'), t('<strong>抗凝固薬は接続済みです。</strong><br>注入は、患者さんにつないで治療を始めてから開始します。',
+        '<strong>The anticoagulant is already connected.</strong><br>Start the infusion after the patient is connected and treatment has begun.'));
       return;
     }
     if (!primingCompleted) {
@@ -3498,17 +3553,19 @@
     updateUI();
     refreshPhaseTexts();
     showModal('success', t('💉 抗凝固薬（ヘパリン）を接続しました', '💉 Anticoagulant (Heparin) Connected'), t(`
-      <p>準備した抗凝固薬のシリンジを、<strong>清潔操作で抗凝固薬注入ラインに接続し、注入ポンプにセット</strong>しました。</p>
+      <p>シリンジポンプにセットした抗凝固薬のシリンジを、<strong>清潔操作で抗凝固薬注入ラインに接続</strong>しました。</p>
       <ul>
         <li><strong>確認：</strong> 患者名・薬剤名・量が指示どおりか、接続前に確かめます。</li>
         <li><strong>注入ラインの位置：</strong> 血液ポンプとAチャンバの間にあります（空気を吸い込まないため）。</li>
+        <li><strong>注入はまだ始めません。</strong>患者さんにつないで治療を始めてから、もう一度タップして開始します。</li>
         <li><strong>次：</strong> ポンプを止め、Aチャン出口以外のクランプを「閉」にして「✔ 患者接続準備チェック」へ。</li>
       </ul>
     `, `
-      <p>The prepared anticoagulant syringe was <strong>connected to the anticoagulant line with clean technique and set in the syringe pump</strong>.</p>
+      <p>The anticoagulant syringe in the syringe pump was <strong>connected to the anticoagulant line with clean technique</strong>.</p>
       <ul>
         <li><strong>Check:</strong> patient name, drug and dose match the order before connecting.</li>
         <li><strong>Line position:</strong> between the blood pump and the A-chamber (so air is not drawn in).</li>
+        <li><strong>Do not start the infusion yet.</strong> Tap again once the patient is connected and treatment has started.</li>
         <li><strong>Next:</strong> stop the pump, shut every clamp except the A-Outlet, then "✔ Ready Check".</li>
       </ul>
     `));
@@ -3516,14 +3573,26 @@
   function updateHeparinUI() {
     const bg = document.getElementById('heparin-bg');
     const level = courseType === 'level';
+    const placed = partsConfig.heparin.snapped;
+    const waitStart = dialysisStarted && !anticoagStarted;
     document.getElementById('heparin-btn').setAttribute('visibility', level ? 'hidden' : 'visible');
-    bg.setAttribute('fill', heparinConnected ? '#ecfdf5' : '#f8fafc');
-    bg.setAttribute('stroke', heparinConnected ? '#10b981' : '#94a3b8');
+    document.getElementById('part-heparin').setAttribute('visibility', level ? 'hidden' : 'visible');
+    document.getElementById('lbl-part-heparin').setAttribute('visibility', placed ? 'hidden' : 'visible');
+    document.getElementById('heparin-slot').setAttribute('visibility', placed ? 'hidden' : 'visible');
+    document.getElementById('heparin-slot-lbl').setAttribute('visibility', placed ? 'hidden' : 'visible');
+    document.getElementById('heparin-slot-lbl').textContent = t('シリンジポンプ', 'Syringe pump');
+    bg.setAttribute('fill', anticoagStarted ? '#ecfdf5' : waitStart ? '#fff7ed' : heparinConnected ? '#ecfdf5' : '#f8fafc');
+    bg.setAttribute('stroke', waitStart ? '#f97316' : heparinConnected ? '#10b981' : '#94a3b8');
     bg.setAttribute('stroke-dasharray', heparinConnected ? '' : '4 2');
+    bg.classList.toggle('guide-highlight', waitStart);
     const st = document.getElementById('heparin-status');
-    st.textContent = heparinConnected ? t('✓ 接続済', '✓ Connected') : t('未接続', 'Not connected');
-    st.setAttribute('fill', heparinConnected ? '#059669' : '#64748b');
+    st.textContent = anticoagStarted ? t('▶ 注入中', '▶ Infusing')
+      : waitStart ? t('タップで注入開始', 'Tap to start')
+      : heparinConnected ? t('✓ 接続済', '✓ Connected')
+      : placed ? t('セット済・未接続', 'Set, not connected') : t('未セット', 'Not set');
+    st.setAttribute('fill', anticoagStarted ? '#059669' : waitStart ? '#c2410c' : heparinConnected ? '#059669' : '#64748b');
     document.getElementById('heparin-title').textContent = t('💉 抗凝固薬', '💉 Anticoagulant');
+    document.getElementById('lbl-part-heparin').textContent = t('💉 抗凝固薬', '💉 Anticoagulant');
     document.getElementById('heparin-drug').textContent = t('ヘパリン', 'Heparin');
     document.getElementById('heparin-out').setAttribute('visibility', heparinConnected ? 'visible' : 'hidden');
   }
@@ -3585,19 +3654,49 @@
     refreshPhaseTexts();
 
     playTone(523, 'sine', 0.1);
+    setTimeout(() => playTone(659, 'sine', 0.12), 110);
+    bubbleStartAnticoag(true);
+  }
+
+  // 治療開始のあと：抗凝固薬の注入開始を促す
+  function bubbleStartAnticoag(justStarted) {
+    showBubble(document.getElementById('heparin-bg'), justStarted
+      ? t('<strong>治療が始まりました。</strong><br>最後に、ここ（シリンジポンプのヘパリン）をタップして抗凝固薬の注入を開始します（初回量を入れて、続けて持続注入）。',
+          '<strong>Treatment has started.</strong><br>Finally, tap here (the heparin in the syringe pump) to start the anticoagulant: the initial dose, then continuous infusion.')
+      : t('<strong>抗凝固薬の注入がまだです。</strong><br>シリンジポンプのヘパリンをタップして開始します。開始忘れは回路凝固のもとです。',
+          '<strong>The anticoagulant has not been started.</strong><br>Tap the heparin in the syringe pump. Forgetting it can clot the circuit.'), 8000);
+  }
+
+  // 抗凝固薬の注入開始（初回量＋持続注入）→ 完全クリア
+  function startAnticoagulant() {
+    if (!dialysisStarted || courseType === 'level') return;
+    if (anticoagStarted) {
+      showBubble(document.getElementById('heparin-bg'), t('<strong>抗凝固薬は注入中です。</strong>', '<strong>The anticoagulant is infusing.</strong>'));
+      return;
+    }
+    anticoagStarted = true;
+    renderTubes();
+    updateUI();
+    refreshPhaseTexts();
+    playTone(523, 'sine', 0.1);
     setTimeout(() => playTone(659, 'sine', 0.1), 110);
     setTimeout(() => playTone(784, 'sine', 0.12), 220);
     setTimeout(() => playTone(1046, 'sine', 0.3), 340);
 
     showModal('success', t('🎉 血液透析 治療開始完了（完全クリア）！', '🎉 Hemodialysis Started Successfully!'), t(`
-      <p>回路の組み立てから先端の充填、血液側の洗浄、チャンバー液面の調整（2/3〜3/4）、透析液側プライミング、抗凝固薬の接続、AVF穿刺針への直接繋ぎ替えまで、<strong>日本透析医会「透析施設における標準的な透析操作と感染予防に関するガイドライン（六訂版）」</strong>および<strong>日本透析医学会「透析専門研修指導マニュアル［第6版］」</strong>の考え方に沿って完了しました！</p>
+      <p>回路の組み立てから先端の充填、血液側の洗浄、チャンバー液面の調整（2/3〜3/4）、透析液側プライミング、抗凝固薬の接続、AVF穿刺針への直接繋ぎ替え、治療開始と抗凝固薬の注入開始まで、<strong>日本透析医会「透析施設における標準的な透析操作と感染予防に関するガイドライン（六訂版）」</strong>および<strong>日本透析医学会「透析専門研修指導マニュアル［第6版］」</strong>の考え方に沿って完了しました！</p>
       <ul>
         <li><strong>プライミング方式：</strong> ${currentMode === 'saline' ? '生理食塩水プライミング' : 'オンライン（生食レス）プライミング'}</li>
         <li><strong>チャンバー液面：</strong> A側 ${Math.round(levelA)}% / V側 ${Math.round(levelV)}%（基準 2/3〜3/4 適正維持）</li>
-        <li><strong>抗凝固薬：</strong> 洗浄充塡のあとにヘパリンを接続し、注入ポンプにセット済み</li>
+        <li><strong>抗凝固薬：</strong> 洗浄充塡のあとにヘパリンを注入ラインへ接続し、治療開始後に初回量を入れて持続注入を開始</li>
         <li><strong>体外循環・透析液：</strong> 血液循環（QB 200）＆透析液向流循環（QD 500）正常稼働中</li>
       </ul>
       <div style="margin-top:10px;padding:8px 10px;border:1px solid #fbbf24;border-radius:8px;background:rgba(251,191,36,0.08)">
+        <p style="margin:0 0 4px"><strong>💡 豆知識：抗凝固薬の始め方</strong></p>
+        <ul style="margin:0 0 8px">
+          <li><strong>始め方は施設や患者さんの指示でまちまちです。</strong>初回量をシリンジポンプの早送りで入れる、別のシリンジでワンショットする、初回量なしで持続注入だけ、などがあります。このアプリでは、最後のタップを「初回量を入れて、続けて持続注入を開始」として扱っています。</li>
+          <li>薬剤と量は、必ず指示どおりに確認します。注入の開始忘れは回路凝固のもとです。</li>
+        </ul>
         <p style="margin:0 0 4px"><strong>💡 豆知識：ダイアライザの向き</strong></p>
         <ul style="margin:0">
           <li><strong>向きの決まりは、製品や施設によってまちまちです。</strong>このアプリは手順を教える教材なので、日機装FDZの添付文書の手順に合わせています（血液側の洗浄は青（V側）が上、治療開始時にA側を上へ）。</li>
@@ -3612,14 +3711,19 @@
         </ul>
       </div>
     `, `
-      <p>All steps from circuit assembly, tip filling, blood-side flushing and chamber levels (2/3–3/4) to dialysate priming, anticoagulant connection and AVF needle connection have been completed safely, aligned with the <strong>Japanese Association of Dialysis Physicians Guidelines (6th ed.)</strong> and the <strong>Japanese Society for Dialysis Therapy Specialist Training Manual (6th ed.)</strong>!</p>
+      <p>All steps from circuit assembly, tip filling, blood-side flushing and chamber levels (2/3–3/4) to dialysate priming, anticoagulant connection, AVF needle connection, treatment start and starting the anticoagulant have been completed safely, aligned with the <strong>Japanese Association of Dialysis Physicians Guidelines (6th ed.)</strong> and the <strong>Japanese Society for Dialysis Therapy Specialist Training Manual (6th ed.)</strong>!</p>
       <ul>
         <li><strong>Priming Mode:</strong> ${currentMode === 'saline' ? 'Saline Priming' : 'Online Priming'}</li>
         <li><strong>Chamber Levels:</strong> A-Chamber ${Math.round(levelA)}% / V-Chamber ${Math.round(levelV)}% (Optimal 2/3–3/4)</li>
-        <li><strong>Anticoagulant:</strong> Heparin connected after priming and set in the syringe pump</li>
+        <li><strong>Anticoagulant:</strong> heparin connected to the line after priming; after treatment started, initial dose given and continuous infusion started</li>
         <li><strong>Circulation:</strong> Blood (QB 200) & Counter-current Dialysate (QD 500) running normally</li>
       </ul>
       <div style="margin-top:10px;padding:8px 10px;border:1px solid #fbbf24;border-radius:8px;background:rgba(251,191,36,0.08)">
+        <p style="margin:0 0 4px"><strong>💡 Tip: starting the anticoagulant</strong></p>
+        <ul style="margin:0 0 8px">
+          <li><strong>How it is started varies by unit and by the patient's order.</strong> The initial dose may be given by the syringe pump's bolus, as a separate one-shot syringe, or skipped with continuous infusion only. In this app, the final tap means "give the initial dose, then start continuous infusion".</li>
+          <li>Always check the drug and dose against the order. Forgetting to start the infusion can clot the circuit.</li>
+        </ul>
         <p style="margin:0 0 4px"><strong>💡 Tip: dialyzer orientation</strong></p>
         <ul style="margin:0">
           <li><strong>Orientation rules vary by product and unit.</strong> As a teaching tool, this app follows the Nikkiso FDZ package insert (blood-side flush with blue (V-side) up; turn the A-side up at the start of treatment).</li>
@@ -3664,6 +3768,7 @@
     bloodPrimed = false;
     primingCompleted = false;
     heparinConnected = false;
+    anticoagStarted = false;
     readyForShunt = false;
     dialysisStarted = false;
     lastLeakAlertKey = '';
