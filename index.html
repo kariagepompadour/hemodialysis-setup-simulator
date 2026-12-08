@@ -316,7 +316,7 @@
         </g>
 
         <!-- ホルダー群 ＋ 実機仕様「血液ポンプ 運転/停止」スイッチ -->
-        <circle id="slot-pump" cx="170" cy="220" r="42" fill="#cbd5e1" stroke="#64748b" stroke-width="2" stroke-dasharray="5 3"/>
+        <circle id="slot-pump" cx="170" cy="220" r="42" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/>
         <text id="lbl-slot-pump1" x="170" y="217" fill="#475569" font-size="10.5" font-weight="bold" text-anchor="middle">血液ポンプ</text>
         <text id="lbl-slot-pump2" x="170" y="231" fill="#64748b" font-size="8.5" text-anchor="middle">(右回転 ↻)</text>
 
@@ -654,7 +654,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-08a';
+  const APP_VERSION = '2026-12-08b';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -906,14 +906,6 @@
         pad: 14,
         msg: t('💡 レクチャー: まずは下のトレイに並んだパーツを配置します。「生食」バッグをドラッグして、上部の生食ハンガー（点線の枠）に装着してください',
                '💡 Lecture: First place the parts from the tray. Drag the Saline bag onto the Saline Hanger (dotted outline).')
-      };
-    }
-    if (!partsConfig.pump.snapped) {
-      return {
-        svgEl: document.getElementById('part-pump'),
-        pad: 14,
-        msg: t('💡 レクチャー: 「血液ポンプ」パーツをドラッグして中央のポンプホルダーに装着してください',
-               '💡 Lecture: Drag the Blood Pump onto its holder.')
       };
     }
     if (!partsConfig.achamber.snapped) {
@@ -1506,13 +1498,13 @@
   }
 
   const partsConfig = {
-    saline:   { el: document.getElementById('part-saline'),   deskX: 200, deskY: 492, mobX: 55,  mobY: 492, targetX: 201, targetY: 70,  snapped: false },
-    pump:     { el: document.getElementById('part-pump'),     deskX: 268, deskY: 490, mobX: 175, mobY: 490, targetX: 279, targetY: 184, snapped: false },
-    achamber: { el: document.getElementById('part-achamber'), deskX: 372, deskY: 488, mobX: 315, mobY: 488, targetX: 381, targetY: 180, snapped: false },
-    vchamber: { el: document.getElementById('part-vchamber'), deskX: 457, deskY: 488, mobX: 435, mobY: 488, targetX: 461, targetY: 180, snapped: false },
-    dialyzer: { el: document.getElementById('part-dialyzer'), deskX: 545, deskY: 484, mobX: 565, mobY: 484, targetX: 797, targetY: 134, snapped: false },
+    saline:   { el: document.getElementById('part-saline'),   deskX: 210, deskY: 492, mobX: 65,  mobY: 492, targetX: 201, targetY: 70,  snapped: false },
+    pump:     { el: document.getElementById('part-pump'),     deskX: 268, deskY: 490, mobX: 175, mobY: 490, targetX: 279, targetY: 184, snapped: true, fixed: true },  // 血液ポンプは装置の部品なので最初からはまっている
+    achamber: { el: document.getElementById('part-achamber'), deskX: 310, deskY: 488, mobX: 190, mobY: 488, targetX: 381, targetY: 180, snapped: false },
+    vchamber: { el: document.getElementById('part-vchamber'), deskX: 405, deskY: 488, mobX: 315, mobY: 488, targetX: 461, targetY: 180, snapped: false },
+    dialyzer: { el: document.getElementById('part-dialyzer'), deskX: 505, deskY: 484, mobX: 445, mobY: 484, targetX: 797, targetY: 134, snapped: false },
     // 抗凝固薬は回路の部品ではないので、配置しなくても回路は組める（プライミング後に接続するときに必要）
-    heparin:  { el: document.getElementById('part-heparin'),  deskX: 628, deskY: 500, mobX: 496, mobY: 510, targetX: 300, targetY: 276, snapped: false, optional: true }
+    heparin:  { el: document.getElementById('part-heparin'),  deskX: 610, deskY: 500, mobX: 590, mobY: 510, targetX: 300, targetY: 276, snapped: false, optional: true }
   };
 
   const connections = [];
@@ -2381,7 +2373,7 @@
           '<strong>Level-setting course.</strong><br>If low, open the level line and raise it with the pump; if high, stop the pump and lower it with ▼. Get both A and V to 2/3–3/4. Stuck? "💡 Lecture" shows the next step.'), 7000);
       return;
     }
-    if (Object.values(partsConfig).some(p => p.snapped)) {
+    if (Object.values(partsConfig).some(p => p.snapped && !p.fixed)) {
       showBubble(document.getElementById('btn-lecture'),
         t('<strong>フル工程の途中です。</strong><br>次に何をするか迷ったら「💡 レクチャー」で次の一手を案内します。最初からやり直すときは「リセット」です。',
           '<strong>Full procedure in progress.</strong><br>Not sure what is next? "💡 Lecture" shows the next step. "Reset" starts over.'), 6000);
@@ -3249,10 +3241,10 @@
       if (!bloodPrimed) {
         if (!allPartsPlaced()) {
           statusMsg.textContent = currentMode === 'saline'
-            ? t('STEP1: まずは下のトレイに並んだパーツを、ドラッグして装置の点線の枠に配置してください（生食・ポンプ・Aチャンバ・Vチャンバ・ダイアライザ）',
-                'STEP 1: First, drag the parts from the tray below onto the dotted outlines on the console (saline, pump, A-chamber, V-chamber, dialyzer).')
-            : t('STEP1: まずは下のトレイに並んだパーツを、ドラッグして装置の点線の枠に配置してください（ポンプ・Aチャンバ・Vチャンバ・ダイアライザ）',
-                'STEP 1: First, drag the parts from the tray below onto the dotted outlines on the console (pump, A-chamber, V-chamber, dialyzer).');
+            ? t('STEP1: まずは下のトレイに並んだパーツを、ドラッグして装置の点線の枠に配置してください（生食・Aチャンバ・Vチャンバ・ダイアライザ）',
+                'STEP 1: First, drag the parts from the tray below onto the dotted outlines on the console (saline, A-chamber, V-chamber, dialyzer).')
+            : t('STEP1: まずは下のトレイに並んだパーツを、ドラッグして装置の点線の枠に配置してください（Aチャンバ・Vチャンバ・ダイアライザ）',
+                'STEP 1: First, drag the parts from the tray below onto the dotted outlines on the console (A-chamber, V-chamber, dialyzer).');
         } else {
           statusMsg.textContent = !aTipPrimed
             ? tf('STEP1: 回路を組む→クランプを全部「閉」→生食をつなぐ→補液とA先端を「開」にして、落差で先端まで満たす→A先端「閉」',
@@ -3829,7 +3821,8 @@
       updateClampUI();
 
       Object.values(partsConfig).forEach(cfg => {
-        cfg.snapped = false;
+        cfg.snapped = !!cfg.fixed;
+        if (cfg.fixed) { cfg.el.setAttribute('transform', `translate(${cfg.targetX}, ${cfg.targetY})`); return; }
         const x = isPortraitMobile ? cfg.mobX : cfg.deskX;
         const y = isPortraitMobile ? cfg.mobY : cfg.deskY;
         cfg.el.setAttribute('transform', `translate(${x}, ${y})`);
