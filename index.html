@@ -109,6 +109,10 @@
 
   .guide-highlight { animation: pulse 1.4s infinite; }
   @keyframes pulse { 0%, 100% { stroke-opacity: 0.25; } 50% { stroke-opacity: 1; } }
+  /* つなげる（まだ空いている）接続口を光らせる */
+  @keyframes portFreeBlink { 0%, 100% { stroke: #ffffff; stroke-width: 2px; } 50% { stroke: #22c55e; stroke-width: 5px; } }
+  .port-visual.port-free { animation: portFreeBlink 0.9s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .port-visual.port-free { animation: none; stroke: #22c55e; stroke-width: 4px; } }
 
   @keyframes lectureRingPulse {
     0%, 100% { stroke-opacity: 1; stroke-width: 4.5; }
@@ -148,6 +152,13 @@
   .modal-body { overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; flex: 1 1 auto; }
   .modal-close { flex: 0 0 auto; }
   .modal-box.success { border-color: var(--accent-green); }
+  .next-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .next-actions .na-btn { flex: 1 1 200px; padding: 10px 12px; border-radius: 8px; font-weight: bold; font-size: 0.92rem;
+    text-align: center; text-decoration: none; cursor: pointer; border: 1px solid #475569; background: #1e293b; color: #e2e8f0; font-family: inherit; }
+  .next-actions .na-btn.primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
+  .intro-skip { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 0.88rem; color: #94a3b8; cursor: pointer; }
+  .intro-flow li, .intro-ops li { margin: 2px 0; }
+
   .modal-box.error { border-color: var(--artery-red); }
   .modal-title { font-size: 16px; font-weight: bold; margin: 0 0 10px 0; }
   .modal-body { font-size: 13px; line-height: 1.6; color: #e2e8f0; margin-bottom: 16px; }
@@ -654,7 +665,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-08b';
+  const APP_VERSION = '2026-12-09a';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -2373,6 +2384,7 @@
           '<strong>Level-setting course.</strong><br>If low, open the level line and raise it with the pump; if high, stop the pump and lower it with ▼. Get both A and V to 2/3–3/4. Stuck? "💡 Lecture" shows the next step.'), 7000);
       return;
     }
+    if (allPartsPlaced() && connections.length === 0) { bubbleStartWiring(); return; }
     if (Object.values(partsConfig).some(p => p.snapped && !p.fixed)) {
       showBubble(document.getElementById('btn-lecture'),
         t('<strong>フル工程の途中です。</strong><br>次に何をするか迷ったら「💡 レクチャー」で次の一手を案内します。最初からやり直すときは「リセット」です。',
@@ -2383,7 +2395,10 @@
       t('<strong>まずはパーツを配置しましょう。</strong><br>下のパーツトレイから部品をドラッグして、装置の点線の枠に置きます。迷ったら「💡 レクチャー」で次の一手を案内します。',
         '<strong>Start by placing the parts.</strong><br>Drag each part from the tray below onto its dashed slot on the console. Stuck? "💡 Lecture" shows the next step.'), 7000);
   }
-  document.addEventListener('DOMContentLoaded', () => setTimeout(showStartHint, 700));
+  document.addEventListener('DOMContentLoaded', () => {
+    applyLangParam();
+    setTimeout(() => { if (introSkipped()) showStartHint(); else showIntro(); }, 700);
+  });
 
   function setCourse(course) {
     if (course === courseType) { showStartHint(); return; }
@@ -2501,6 +2516,7 @@
       const { startX, startY, downX, downY } = activeDrag;
       // 指を置いた位置からの移動量で判定（ポート中心からではない）。指先の微動はタップ扱い
       if (Math.hypot(pt.x - downX, pt.y - downY) > (e.pointerType === 'touch' ? 14 : 10)) {
+        if (!hasDraggedWire) highlightFreePorts(true, activeDrag.startPort);
         hasDraggedWire = true;
         selectedPortForTap = null;
         updateSelectedPortRing();
@@ -2514,6 +2530,7 @@
     if (!activeDrag || otherPointer(e)) return;
     if (activeDrag.type === 'part') {
       const cfg = partsConfig[activeDrag.id];
+      const wasAllPlaced = allPartsPlaced();
       const transform = cfg.el.transform.baseVal.consolidate();
       const curX = transform ? transform.matrix.e : 0;
       const curY = transform ? transform.matrix.f : 0;
@@ -2532,8 +2549,10 @@
       renderTubes();
       updateSelectedPortRing();
       updateUI(true);
+      if (!wasAllPlaced && allPartsPlaced() && connections.length === 0 && courseType !== 'level') setTimeout(bubbleStartWiring, 120);
     } else if (activeDrag.type === 'wire') {
       dragWire.setAttribute('visibility', 'hidden');
+      highlightFreePorts(false);
       const pt = getSVGPoint(e.clientX, e.clientY);
 
       if (!hasDraggedWire) {
@@ -2581,6 +2600,11 @@
 
       if (nearestPort && userConnect(activeDrag.startPort, nearestPort)) {
         playTone(880, 'triangle', 0.1);
+      } else if (!nearestPort && wireMissCount < 3) {
+        wireMissCount++;
+        showBubble(document.querySelector(`.port-visual[data-port="${activeDrag.startPort}"]`),
+          t('<strong>線は、つなぐ相手の接続口（○）の上で指を離すとつながります。</strong><br>引っぱっている間に光る○が、まだ空いている接続口です。○をタップ→相手の○をタップでもつながります。',
+            '<strong>Release the line on the port (○) it connects to.</strong><br>While you drag, the glowing ○ are the free ports. You can also tap one ○, then the other.'), 6000);
       }
       updateUI(true);
     }
@@ -2590,6 +2614,7 @@
   window.addEventListener('pointercancel', (e) => {
     if (!activeDrag || otherPointer(e)) return;
     dragWire.setAttribute('visibility', 'hidden');
+    highlightFreePorts(false);
     if (activeDrag.type === 'part') {
       const cfg = partsConfig[activeDrag.id];
       cfg.snapped = false;
@@ -2682,6 +2707,30 @@
   function allPartsPlaced() {
     return Object.entries(partsConfig).every(([id, c]) => c.snapped || c.optional || (id === 'saline' && currentMode !== 'saline'));
   }
+  // まだ空いている接続口を光らせる（ms を渡すとその時間だけ）
+  let portFreeTimer = null;
+  function highlightFreePorts(on, exceptPort, ms) {
+    clearTimeout(portFreeTimer);
+    svg.querySelectorAll('.port-visual').forEach(p => {
+      const name = p.getAttribute('data-port');
+      const free = on && name !== exceptPort && !p.closest('[visibility="hidden"]')
+        && !connections.some(c => c.from === name || c.to === name);
+      p.classList.toggle('port-free', !!free);
+    });
+    if (on && ms) portFreeTimer = setTimeout(() => highlightFreePorts(false), ms);
+  }
+  // 全部置いたら：線のつなぎ方を教える
+  function bubbleStartWiring() {
+    let target = null;
+    try { const st = getNextLectureStep(); if (st && st.svgEl && st.svgEl.classList.contains('port-visual')) target = st.svgEl; } catch (e) {}
+    target = target || document.querySelector('.port-visual[data-port="tip_a"]');
+    highlightFreePorts(true, null, 4000);
+    showBubble(target,
+      t('<strong>パーツがそろいました。次は回路をつなぎます。</strong><br>パーツの接続口（○）から、つなぐ相手の接続口までドラッグして線をつなぎ、回路を完成させましょう（○をタップ→相手の○をタップでもつながります）。まずはここから。迷ったら「💡 レクチャー」が次の1本を案内します。',
+        '<strong>All parts are placed. Now connect the circuit.</strong><br>Drag from a part\'s port (○) to the port it connects to, and complete the circuit (or tap one ○, then the other). Start here. Stuck? "💡 Lecture" shows the next line.'), 9000);
+  }
+  let wireMissCount = 0;
+
   function bubblePlacePartsFirst() {
     playTone(220, 'sawtooth', 0.15);
     showBubble(document.getElementById('tray-bg'),
@@ -3247,8 +3296,8 @@
                 'STEP 1: First, drag the parts from the tray below onto the dotted outlines on the console (A-chamber, V-chamber, dialyzer).');
         } else {
           statusMsg.textContent = !aTipPrimed
-            ? tf('STEP1: 回路を組む→クランプを全部「閉」→生食をつなぐ→補液とA先端を「開」にして、落差で先端まで満たす→A先端「閉」',
-                 'STEP 1: Assemble the circuit -> SHUT all clamps -> connect the saline -> OPEN fluid & A-Tip and let the tip fill by gravity -> SHUT the A-Tip.')
+            ? tf('STEP1: 接続口（○）から相手の○へドラッグして回路を組む→クランプを全部「閉」→生食をつなぐ→補液とA先端を「開」にして、落差で先端まで満たす→A先端「閉」',
+                 'STEP 1: Drag from each port (○) to its partner to assemble the circuit -> SHUT all clamps -> connect the saline -> OPEN fluid & A-Tip and let the tip fill by gravity -> SHUT the A-Tip.')
             : tf(`STEP2: ダイアライザを逆さ（青上）に→Aチャン出口・V先端「開」、液面調整は「閉」のまま→ポンプ「運転」（Space）で回路全体に生食を流して洗浄（洗浄 ${flushText()}）`,
                  `STEP 2: Invert the dialyzer (Blue up) -> OPEN A-Outlet & V-Tip, keep level lines SHUT -> RUN the pump (Space) to flush the whole circuit (${flushText()}).`);
         }
@@ -3386,7 +3435,8 @@
           <li><strong>V-Chamber:</strong> ${Math.round(levelV)}% (V-Level shut OK)</li>
         </ul>
         <p>Press "Reset" to practise again from different levels.</p>
-      `));
+      `) + nextActionsHTML());
+    launchConfetti();
     }
   }
 
@@ -3683,6 +3733,7 @@
         <li><strong>抗凝固薬：</strong> 洗浄充塡のあとにヘパリンを注入ラインへ接続し、治療開始後に初回量を入れて持続注入を開始</li>
         <li><strong>体外循環・透析液：</strong> 血液循環（QB 200）＆透析液向流循環（QD 500）正常稼働中</li>
       </ul>
+      ${nextActionsHTML()}
       <div style="margin-top:10px;padding:8px 10px;border:1px solid #fbbf24;border-radius:8px;background:rgba(251,191,36,0.08)">
         <p style="margin:0 0 4px"><strong>💡 豆知識：抗凝固薬の始め方</strong></p>
         <ul style="margin:0 0 8px">
@@ -3710,6 +3761,7 @@
         <li><strong>Anticoagulant:</strong> heparin connected to the line after priming; after treatment started, initial dose given and continuous infusion started</li>
         <li><strong>Circulation:</strong> Blood (QB 200) & Counter-current Dialysate (QD 500) running normally</li>
       </ul>
+      ${nextActionsHTML()}
       <div style="margin-top:10px;padding:8px 10px;border:1px solid #fbbf24;border-radius:8px;background:rgba(251,191,36,0.08)">
         <p style="margin:0 0 4px"><strong>💡 Tip: starting the anticoagulant</strong></p>
         <ul style="margin:0 0 8px">
@@ -3730,6 +3782,7 @@
         </ul>
       </div>
     `));
+    launchConfetti();
   }
 
   function showModal(type, title, htmlBody) {
@@ -3745,9 +3798,113 @@
     document.getElementById('modal-close-btn').focus({ preventScroll: true });
   }
 
+
+  // ===== 開始画面（開いたとき）・完了画面の次の一手・紙吹雪 =====
+  const INTRO_KEY = 'hdSetupSimIntroSkip';
+  let introOpen = false;
+  function introSkipped() { try { return localStorage.getItem(INTRO_KEY) === '1'; } catch (e) { return false; } }
+  function showIntro() {
+    showModal('success', introTitle(), introBody() +
+      `<label class="intro-skip"><input type="checkbox" id="intro-skip-chk"> ${t('次から表示しない', 'Do not show this again')}</label>`);
+    introOpen = true;
+    document.getElementById('modal-close-btn').textContent = t('はじめる', 'Start');
+  }
+  function finishIntro() {
+    introOpen = false;
+    const chk = document.getElementById('intro-skip-chk');
+    try { if (chk && chk.checked) localStorage.setItem(INTRO_KEY, '1'); } catch (e) {}
+    document.getElementById('modal-close-btn').textContent = t('閉じる', 'Close');
+    setTimeout(showStartHint, 250);
+  }
+  // ?lang=en で英語で開く（もう一方のアプリから来たとき）
+  function applyLangParam() {
+    try {
+      const q = new URLSearchParams(location.search).get('lang');
+      if ((q === 'en' || q === 'ja') && q !== currentLang) setLang(q);
+    } catch (e) {}
+  }
+  function nextActionsHTML() {
+    return `<div class="next-actions">
+      <button class="na-btn" onclick="closeModal(); resetGame();">${t('🔁 最初からもう一度', '🔁 Start over')}</button>
+      <a class="na-btn primary" href="https://kariagepompadour.github.io/hemodialysis-blood-return-simulator/?lang=${currentLang}">${t('▶ 続けて「返血・抜針・止血」を練習する', '▶ Practise rinseback, needle removal & hemostasis next')}</a>
+    </div>`;
+  }
+  // 完了の紙吹雪（2〜3秒で消える。動きを減らす設定の人には出さない）
+  function launchConfetti() {
+    try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+    const cv = document.createElement('canvas');
+    cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483000';
+    document.body.appendChild(cv);
+    const dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+    const cols = ['#e63946', '#2563eb', '#38bdf8', '#fde047', '#22c55e', '#f9a8d4', '#ffffff'];
+    const N = Math.round(Math.min(160, W / 7));
+    const ps = Array.from({ length: N }, () => ({
+      x: Math.random() * W, y: -20 - Math.random() * H * 0.6,
+      vx: (Math.random() - 0.5) * 2.2, vy: 2.2 + Math.random() * 3.2,
+      r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
+      w: 6 + Math.random() * 6, h: 3 + Math.random() * 4, c: cols[(Math.random() * cols.length) | 0], petal: Math.random() < 0.45,
+      sw: Math.random() * Math.PI * 2
+    }));
+    const t0 = performance.now(), DUR = 2600, FADE = 500;
+    (function frame(now) {
+      const el = now - t0;
+      ctx.clearRect(0, 0, W, H);
+      ctx.globalAlpha = el > DUR ? Math.max(0, 1 - (el - DUR) / FADE) : 1;
+      ps.forEach(p => {
+        p.sw += 0.08; p.x += p.vx + Math.sin(p.sw) * 0.8; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c;
+        if (p.petal) { ctx.beginPath(); ctx.ellipse(0, 0, p.w * 0.6, p.h * 0.7, 0, 0, Math.PI * 2); ctx.fill(); }
+        else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.sw)) + 1);
+        ctx.restore();
+      });
+      if (el < DUR + FADE) requestAnimationFrame(frame); else cv.remove();
+    })(t0);
+  }
+
+  function introTitle() { return t('🩸 血液透析 回路組み・プライミング シミュレーター', '🩸 Hemodialysis Circuit Setup & Priming Simulator'); }
+  function introBody() {
+    return t(`
+      <p>透析を始める前の準備（回路組み〜プライミング〜患者さんへの接続）を、手順どおりに体験する教材です。日本透析医会「感染予防ガイドライン（六訂版）」・日本透析医学会「透析専門研修指導マニュアル［第6版］」と添付文書の手順に沿っています。</p>
+      <p style="margin-bottom:2px"><strong>流れ</strong></p>
+      <ol class="intro-flow" style="margin-top:0">
+        <li>パーツを装置に置き、接続口をつないで回路を組む</li>
+        <li>生食をつなぎ、A側先端を満たしてから、回路全体を洗浄する</li>
+        <li>チャンバの液面を2/3〜3/4に合わせ、透析液側を満たす</li>
+        <li>抗凝固薬をつなぎ、穿刺針につないで治療開始 → 抗凝固薬の注入開始でクリア</li>
+      </ol>
+      <p style="margin-bottom:2px"><strong>操作</strong></p>
+      <ul class="intro-ops" style="margin-top:0">
+        <li>パーツ：下のトレイから、装置の点線の枠へドラッグ</li>
+        <li>回路：接続口（○）から、つなぐ相手の○へドラッグ（○をタップ→相手の○をタップでも可）</li>
+        <li>クランプ・ポンプ・ダイアライザの向き：タップで切り替え</li>
+        <li>迷ったら「💡 レクチャー」が、次に触る場所を光らせて案内します</li>
+      </ul>
+      <p>上の「液面調整」コースでは、液面合わせだけを繰り返し練習できます。</p>`,
+    `
+      <p>A teaching tool for the preparation before dialysis (circuit setup, priming and connecting the patient), step by step, following the JADP infection control guideline (6th ed.), the JSDT specialist training manual (6th ed.) and package inserts.</p>
+      <p style="margin-bottom:2px"><strong>Flow</strong></p>
+      <ol class="intro-flow" style="margin-top:0">
+        <li>Place the parts on the console and connect their ports to build the circuit</li>
+        <li>Connect the saline, fill the A-tip, then flush the whole circuit</li>
+        <li>Set the chamber levels to 2/3–3/4 and fill the dialysate side</li>
+        <li>Connect the anticoagulant, connect the needles and start treatment; starting the anticoagulant clears the course</li>
+      </ol>
+      <p style="margin-bottom:2px"><strong>Controls</strong></p>
+      <ul class="intro-ops" style="margin-top:0">
+        <li>Parts: drag from the tray onto the dotted slots</li>
+        <li>Circuit: drag from a port (○) to its partner (or tap one ○, then the other)</li>
+        <li>Clamps, pump, dialyzer orientation: tap to toggle</li>
+        <li>Stuck? "💡 Lecture" highlights what to touch next</li>
+      </ul>
+      <p>The "Level" course lets you practise just the chamber levels.</p>`);
+  }
+
   function closeModal() {
     document.getElementById('result-modal').style.display = 'none';
     [...document.body.children].forEach(el => { el.inert = false; });
+    if (introOpen) finishIntro();
   }
 
   function resetGame() {
