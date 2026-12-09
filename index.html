@@ -665,7 +665,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-09a';
+  const APP_VERSION = '2026-12-09b';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -673,7 +673,8 @@
       if (typeof fitSvgTexts === 'function') fitSvgTexts();
     });
     // 新版へ切り替えるときに付けた ?v=… は、表示後にアドレス欄から消す
-    if (/[?&]v=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+    const langQ = (location.search.match(/[?&]lang=(ja|en)\b/) || [])[1];
+    if (/[?&]v=/.test(location.search)) history.replaceState(null, '', location.pathname + (langQ ? '?lang=' + langQ : '') + location.hash);
     if (location.protocol === 'file:') return;          // 手元のファイルを直接開いたときは確認しない
     // キャッシュを使わずに自分のページを取り寄せ、書かれている版番号と比べる（同じサイト内だけ・何も送らない）
     fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -685,7 +686,7 @@
           if (sessionStorage.getItem('hdsim-update-tried') === m[1]) return;
           sessionStorage.setItem('hdsim-update-tried', m[1]);
         } catch (e) { return; }
-        location.replace(location.pathname + '?v=' + m[1] + location.hash);
+        location.replace(location.pathname + '?v=' + m[1] + (langQ ? '&lang=' + langQ : '') + location.hash);
       })
       .catch(() => {});                                   // 電波が悪い・オフラインのときはそのまま使う
   })();
@@ -736,7 +737,7 @@
   // 血液側の洗浄（STEP2）：ダイアライザ逆さ（青上）で、ポンプで回路全体に生食を流す。0〜1で進み、1で洗浄完了
   let flushProgress = 0;
   const FLUSH_ML = 1000;      // 洗浄に流す量（ガイドライン：洗浄には生食液1L以上）
-  let primeUsedML = 0;        // 洗浄が終わるまでに流した量（先端充填も含む・オンラインでも数える）
+  let primeUsedML = 0;        // 洗浄量：ポンプで回路へ送った量だけ（A先端から捨てた分は入れない・オンラインでも数える）
   const flushText = () => `${Math.min(FLUSH_ML, Math.round(primeUsedML))}/${FLUSH_ML}mL`;
   // 洗浄でチャンバにたまる液面（毎回ちがう・2/3〜3/4から外れた値）。洗浄後にSTEP3で液面調整ラインを使って整える
   const offTargetLevel = () => Math.random() < 0.5 ? 28 + Math.floor(Math.random() * 22) : 88 + Math.floor(Math.random() * 9);
@@ -1365,6 +1366,9 @@
       set('status-msg', heparinConnected
         ? tf('STEP3: 血液側・透析液側とも充填完了、抗凝固薬も接続済み！ポンプを止め、Aチャン出口以外のクランプ（補液/生食・A/V液面調整・A/V先端）を「閉」にして「✔ 患者接続準備チェック」を押してください',
              'STEP 3: Both sides primed and heparin connected! Stop the pump, close every clamp except the A-Outlet (Saline/Sub, A/V-Level, A/V-Tip), then click "✔ Ready Check".')
+        : partsConfig.heparin.snapped
+        ? tf('STEP3: 血液側・透析液側とも充填完了！洗浄充塡が済んだので、シリンジポンプのヘパリンをタップして接続→ポンプを止め、Aチャン出口以外のクランプを「閉」→「✔ 患者接続準備チェック」',
+             'STEP 3: Both sides primed! Tap the heparin in the syringe pump to connect it, stop the pump, close every clamp except the A-Outlet, then "✔ Ready Check".')
         : tf('STEP3: 血液側・透析液側とも充填完了！洗浄充塡が済んだので、トレイの「💉 抗凝固薬」をシリンジポンプに置いてタップし、ヘパリンを接続→ポンプを止め、Aチャン出口以外のクランプを「閉」→「✔ 患者接続準備チェック」',
              'STEP 3: Both sides primed! Set "💉 Anticoagulant" from the tray in the syringe pump and tap it to connect heparin, stop the pump, close every clamp except the A-Outlet, then "✔ Ready Check".'));
     } else if (courseType === 'level') {
@@ -1408,7 +1412,7 @@
     document.getElementById('btn-lecture').textContent = t('💡 レクチャー', '💡 Lecture');
     document.getElementById('btn-guide').textContent = showGuide ? t('ガイド: ON', 'Guide: ON') : t('ガイド: OFF', 'Guide: OFF');
     document.getElementById('btn-reset').textContent = t('リセット', 'Reset');
-    document.getElementById('modal-close-btn').textContent = t('閉じる', 'Close');
+    document.getElementById('modal-close-btn').textContent = introOpen ? t('はじめる', 'Start') : t('閉じる', 'Close');
 
     updateLevelButtons();
     document.getElementById('lbl-console-title').textContent = t('透析装置 — 手動プライミング・液面作成', 'DIALYSIS CONSOLE — MANUAL PRIMING & LEVELING');
@@ -1783,7 +1787,9 @@
       const fs = computeLiveFlowState();
       if (fs.leakingA || fs.leakingV) { salineUse = manualPumpRunning ? 7 : 3; lastFlowStep = Date.now(); startFlowSound(); }
     }
-    if (salineUse) useSaline(salineUse);
+    // 洗浄量に数えるのは、ポンプで回路へ送った分だけ（A先端から落差で捨てた分・想定外の漏れは数えない）
+    const flushUse = flow.up ? ((flushing && fillVO >= 1) ? 14 : 7) : 0;
+    if (salineUse) useSaline(salineUse, flushUse);
     if (!bloodPrimed && fillVO >= 1 && primeUsedML >= FLUSH_ML) { finishBloodFlush(); return; }
     const key = `${flow.tip}${flow.up}${flow.down}${flow.vout}`;
     if (key !== primeFlowKey) { primeFlowKey = key; primeFlow = flow; changed = true; }
@@ -1798,7 +1804,11 @@
   // 洗浄のあと（STEP3・液面調整コース）：ポンプを回すと、液面調整を開けたチャンバに生食が入って液面が上がる。
   // V先端が開いていれば廃液受けへ流れる（透析液側プライミングと一緒に回してもよい）
   function postFlushTick() {
-    if (primingCompleted || !manualPumpRunning || !clamps.fluid || clamps.a) return;
+    if (!manualPumpRunning || !clamps.fluid || clamps.a || readyForShunt) return;
+    if (primingCompleted) {   // プライミング完了後：V先端から流れ出していれば、そのぶん減る
+      if (clamps.aout && clamps.v) { lastFlowStep = Date.now(); startFlowSound(); useSaline(7); }
+      return;
+    }
     let rising = false;
     if (clamps.apress && levelA < 100) { levelA = Math.min(100, levelA + 3); rising = true; if (levelA >= 72 && levelA <= 78) playTone(880, 'sine', 0.05); }
     if (clamps.vpress && clamps.aout && levelV < 100) { levelV = Math.min(100, levelV + 3); rising = true; if (levelV >= 72 && levelV <= 78) playTone(880, 'sine', 0.05); }
@@ -1833,8 +1843,8 @@
     document.getElementById('saline-ml').textContent = `${Math.max(0, Math.round(salineML))}mL`;
   }
   // 生食を使う（生食モードのみ）。空になったらポンプを止めて、新しいバッグに交換したことを知らせる
-  function useSaline(ml) {
-    if (!bloodPrimed) { primeUsedML += ml; flushProgress = Math.min(1, primeUsedML / FLUSH_ML); }
+  function useSaline(ml, flushMl = 0) {
+    if (!bloodPrimed && flushMl) { primeUsedML += flushMl; flushProgress = Math.min(1, primeUsedML / FLUSH_ML); }
     if (currentMode !== 'saline' || salineML <= 0) return;
     salineML = Math.max(0, salineML - ml);
     updateSalineBag();
@@ -2471,6 +2481,7 @@
   let activeDrag = null;
   svg.addEventListener('pointerdown', (e) => {
     if (isAnimating || dialysisStarted) return;
+    if (activeDrag) return;   // ドラッグ中に別の指で触っても、最初の操作を上書きしない
     const portTarget = e.target.closest('.port-hit, .port-visual');
     if (portTarget) {
       e.stopPropagation();
@@ -2574,6 +2585,7 @@
             selectedPortForTap = tappedPort;
             updateSelectedPortRing();
             playTone(640, 'sine', 0.07);
+            if (lectureActive) updateUI(true);   // レクチャーを「次に相手をタップ」に切り替える
           }
         }
         activeDrag = null;
@@ -2783,14 +2795,18 @@
   }
   // つないだ線は外れない（正しい組み合わせしかつながらないので）。触ったら、その線を止めるクランプを案内する
   const PORT_CLAMP = { saline_out: 'fluid', online_sub_out: 'fluid', a_line_y_port: 'fluid', tip_a: 'a',
-    achamber_out: 'aout', dia_arterial: 'aout', vchamber_out: 'v', tip_v: 'v', vchamber_press: 'vpress', console_vpress: 'vpress',
+    achamber_out: 'aout', dia_arterial: 'aout', vchamber_out: 'v', tip_v: 'v',
     shunt_a: 'a', shunt_v: 'v' };
   // 患者接続準備チェックのあとは、仮置きの回路先端（A先端 仮置き・V先端 廃液受け）だけ動かせる
   const tipMovable = (port) => readyForShunt && !dialysisStarted && (port === 'tip_a' || port === 'tip_v');
   function bubbleLineLocked(port) {
     const k = PORT_CLAMP[port];
     playTone(300, 'sine', 0.08);
-    if (k) {
+    if (port === 'vchamber_press' || port === 'console_vpress') {
+      showBubble(document.querySelector(`.port-visual[data-port="${port}"]`),
+        t('<strong>静脈圧を測る線です。</strong><br>Vチャンバと装置の静脈圧ポートをつなぎます。つないだ線は外れません（V液面調整のクランプは、Vチャンバ右肩の短い線のほうです）。',
+          '<strong>This line measures the venous pressure.</strong><br>It links the V-chamber to the console\'s pressure port and stays connected (the V-Level clamp is on the short line at the V-chamber\'s shoulder).'));
+    } else if (k) {
       showBubble(document.getElementById(`clamp-${k}-bg`),
         t(`<strong>つないだ線は外れません。</strong><br>この線を止めるときは「${clampLabel(k)[0]}」クランプをタップします。`,
           `<strong>Connected lines stay connected.</strong><br>To stop flow in this line, tap the "${clampLabel(k)[1]}" clamp.`));
@@ -2827,6 +2843,14 @@
         return false;
       }
       if (connections.some(c => (c.from === swap[2] && c.to === swap[1]) || (c.from === swap[1] && c.to === swap[2]))) { bubbleLineLocked(swap[1]); return false; }
+      const tipClamp = swap[0] === 'tip_a' ? 'a' : 'v';
+      if (clamps[tipClamp]) {
+        playTone(220, 'sawtooth', 0.15);
+        showBubble(document.getElementById(`clamp-${tipClamp}-bg`),
+          tf(`<strong>先端のクランプを閉じたまま、つなぎ替えます。</strong><br>「${clampLabel(tipClamp)[0]}」が開いています。開けたまま外すと生食がこぼれ、空気が入ります。「閉」にしてから穿刺針へつなぎ、つないだあとで開けます。`,
+             `<strong>Keep the tip clamp shut while reconnecting.</strong><br>The "${clampLabel(tipClamp)[1]}" clamp is open: disconnecting with it open spills saline and lets air in. SHUT it, connect to the needle, then open it.`));
+        return false;
+      }
       addOrReplaceConnection(swap[2], swap[1]);
       return true;
     }
@@ -3428,6 +3452,7 @@
           <li><strong>Vチャンバ：</strong> ${Math.round(levelV)}%（V液面調整「閉」OK）</li>
         </ul>
         <p>「リセット」で、別の液面からもう一度練習できます。</p>
+        <div style="margin-top:10px;padding:8px 10px;border:1px solid #fbbf24;border-radius:8px;background:rgba(251,191,36,0.08)"><p style="margin:0 0 4px"><strong>💡 豆知識：A側の液面調整ライン</strong></p><p style="margin:0">液面の目安（A・Vとも2/3〜3/4）はガイドラインのとおりです。ただ、A側の液面調整ラインは回路によってあったりなかったりします（日本臨床工学技士会の回路標準化では、原則として設けない）。A側にチャンバがない回路もあります。このアプリは、A・V両方に液面調整ラインがある回路で練習しています。実際の液面の作り方は、使う回路の添付文書と施設のマニュアルに従います。</p></div>
       `, `
         <p>You set both chamber levels to 2/3–3/4 using the level lines and the pump.</p>
         <ul>
@@ -3435,6 +3460,7 @@
           <li><strong>V-Chamber:</strong> ${Math.round(levelV)}% (V-Level shut OK)</li>
         </ul>
         <p>Press "Reset" to practise again from different levels.</p>
+        <div style="margin-top:10px;padding:8px 10px;border:1px solid #fbbf24;border-radius:8px;background:rgba(251,191,36,0.08)"><p style="margin:0 0 4px"><strong>💡 Tip: the A-side level line</strong></p><p style="margin:0">The level target (2/3–3/4 for both A and V) follows the guideline. Whether the circuit has an A-side level line varies (the Japan Association for Clinical Engineers' circuit standard omits it in principle), and some circuits have no A-chamber at all. This app practises on a circuit with level lines on both A and V. In practice, follow your circuit's package insert and your unit's manual.</p></div>
       `) + nextActionsHTML());
     launchConfetti();
     }
@@ -3504,8 +3530,8 @@
       updateUI();
       refreshPhaseTexts();
       showModal('success', t('💧 血液側・透析液側 プライミング完了！', '💧 Blood & Dialysate Priming Complete!'), tf(
-        '<p>すべてのプライミング工程が完了しました。</p><ul><li>洗浄充塡が済んだので、<strong>トレイの「💉 抗凝固薬」をシリンジポンプに置き、タップしてヘパリンを注入ラインに接続</strong>します（注入は治療開始のあと）。</li><li>患者接続前の安全確認として、<strong>補液/生食・A液面調整・V液面調整・A側先端・V側先端のクランプをすべて「閉」</strong>にしてください（Aチャン出口は「開」のまま）。</li><li>その後、右上の<strong>「✔ 患者接続準備チェック」</strong>を押してください。</li></ul>',
-        '<p>All priming steps are complete.</p><ul><li>Priming is done, so <strong>set "💉 Anticoagulant" from the tray in the syringe pump and tap it to connect heparin to the anticoagulant line</strong> (the infusion starts after treatment begins).</li><li>For pre-connection safety, <strong>CLOSE Saline/Sub, A-Level, V-Level, A-Tip, and V-Tip clamps</strong> (keep A-Outlet OPEN).</li><li>Then click <strong>"✔ Ready Check"</strong>.</li></ul>'
+        `<p>すべてのプライミング工程が完了しました。</p><ul><li>洗浄充塡が済んだので、<strong>${partsConfig.heparin.snapped ? 'シリンジポンプのヘパリンをタップして、注入ラインに接続' : 'トレイの「💉 抗凝固薬」をシリンジポンプに置き、タップしてヘパリンを注入ラインに接続'}</strong>します（注入は治療開始のあと）。</li><li>患者接続前の安全確認として、<strong>補液/生食・A液面調整・V液面調整・A側先端・V側先端のクランプをすべて「閉」</strong>にしてください（Aチャン出口は「開」のまま）。</li><li>その後、右上の<strong>「✔ 患者接続準備チェック」</strong>を押してください。</li></ul>`,
+        `<p>All priming steps are complete.</p><ul><li>Priming is done, so <strong>${partsConfig.heparin.snapped ? 'tap the heparin in the syringe pump to connect it to the anticoagulant line' : 'set "💉 Anticoagulant" from the tray in the syringe pump and tap it to connect heparin to the anticoagulant line'}</strong> (the infusion starts after treatment begins).</li><li>For pre-connection safety, <strong>CLOSE Saline/Sub, A-Level, V-Level, A-Tip, and V-Tip clamps</strong> (keep A-Outlet OPEN).</li><li>Then click <strong>"✔ Ready Check"</strong>.</li></ul>`
       ));
     }
   }
@@ -3517,7 +3543,9 @@
     if (levelV < 65 || levelV > 78) errors.push(t(`・【液面】Vチャンバの液面が2/3〜3/4（65〜78%）に入っていません（現在 ${Math.round(levelV)}%）。`, `• [Level] V-Chamber level is outside 2/3–3/4 (65–78%) (now ${Math.round(levelV)}%).`));
 
     if (dialyzerInverted) errors.push(t('・ダイアライザがまだ逆さ（V側青が上）のままです！ダイアライザ右上の「⇅」でA側（赤）を上にしてください。（向きの決まりは施設によってまちまちですが、このアプリは手順を教える教材なので、添付文書の手順に合わせて治療はA側を上にしています）', '• Dialyzer is still inverted! Flip it upright (Red A-side UP). (Practice varies by unit; as a teaching tool, this app follows the package insert: A-side up for treatment.)'));
-    if (!heparinConnected) errors.push(t('・【抗凝固薬】抗凝固薬（ヘパリン）がまだ接続されていません。洗浄充塡のあと、トレイの「💉 抗凝固薬」をシリンジポンプに置き、タップして注入ラインに接続します。', '• [Anticoagulant] Heparin is not connected yet. After priming, set "💉 Anticoagulant" from the tray in the syringe pump and tap it to connect it to the anticoagulant line.'));
+    if (!heparinConnected) errors.push(partsConfig.heparin.snapped
+      ? t('・【抗凝固薬】抗凝固薬（ヘパリン）がまだ接続されていません。シリンジポンプのヘパリンをタップして、注入ラインに接続します。', '• [Anticoagulant] Heparin is not connected yet. Tap the heparin in the syringe pump to connect it to the anticoagulant line.')
+      : t('・【抗凝固薬】抗凝固薬（ヘパリン）がまだ接続されていません。洗浄充塡のあと、トレイの「💉 抗凝固薬」をシリンジポンプに置き、タップして注入ラインに接続します。', '• [Anticoagulant] Heparin is not connected yet. After priming, set "💉 Anticoagulant" from the tray in the syringe pump and tap it to connect it to the anticoagulant line.'));
     if (clamps.fluid) errors.push(tf('・【クランプ不備】補液/生食ラインのクランプが開いたままです！「閉」にしてください。', '• [Clamp] Saline/Sub clamp is still OPEN. Close it.'));
     if (clamps.apress) errors.push(t('・【クランプ不備】A液面調整クランプが開いたままです！「閉」にしてください。', '• [Clamp] A-Level clamp is still OPEN. Close it.'));
     if (clamps.vpress) errors.push(t('・【クランプ不備】V液面調整クランプが開いたままです！「閉」にしてください。', '• [Clamp] V-Level clamp is still OPEN. Close it.'));
@@ -3560,7 +3588,7 @@
 
   // 置いたシリンジのタップ（ドラッグで置いた直後のクリックは無視）
   function heparinPartClick() {
-    if (!partsConfig.heparin.snapped || Date.now() - heparinSnappedAt < 400) return;
+    if (!partsConfig.heparin.snapped || Date.now() - heparinSnappedAt < 80) return;
     heparinTap();
   }
   function heparinTap() {
@@ -3747,6 +3775,8 @@
           <li>向きを確認の合図に使う施設もあります。例えば「プライミング済み」の目印にしたり、穿刺者の確認やダブルチェックのたびに返したりします。</li>
           <li>患者さんに空気を入れないのは、向きではなくVチャンバと気泡検知器の役目です。</li>
         </ul>
+        <p style="margin:8px 0 4px"><strong>💡 豆知識：A側の液面調整ライン</strong></p>
+        <p style="margin:0">液面の目安（A・Vとも2/3〜3/4）はガイドラインのとおりです。ただ、A側の液面調整ラインは回路によってあったりなかったりします（日本臨床工学技士会の回路標準化では、原則として設けない）。A側にチャンバがない回路もあります。このアプリは、A・V両方に液面調整ラインがある回路で練習しています。実際の液面の作り方は、使う回路の添付文書と施設のマニュアルに従います。</p>
         <p style="margin:8px 0 4px"><strong>💡 豆知識：Aチャンバを逆さにする施設も</strong></p>
         <ul style="margin:0">
           <li>従来型の回路では、Aチャンバを逆さにしてプライミングする施設があります。ウェット型ダイアライザにエアを入れない（エアブロックを防ぐ）ためと説明されています。</li>
@@ -3775,6 +3805,8 @@
           <li>Some units use the orientation as a check signal, e.g. a "primed" marker, or flipping it at the puncturer's check and at the double-check.</li>
           <li>Keeping air out of the patient is the job of the V-chamber and the air detector, not the orientation.</li>
         </ul>
+        <p style="margin:8px 0 4px"><strong>💡 Tip: the A-side level line</strong></p>
+        <p style="margin:0">The level target (2/3–3/4 for both A and V) follows the guideline. Whether the circuit has an A-side level line varies (the Japan Association for Clinical Engineers' circuit standard omits it in principle), and some circuits have no A-chamber at all. This app practises on a circuit with level lines on both A and V. In practice, follow your circuit's package insert and your unit's manual.</p>
         <p style="margin:8px 0 4px"><strong>💡 Tip: some units invert the A-chamber</strong></p>
         <ul style="margin:0">
           <li>With conventional circuits, some units prime with the A-chamber upside down, explained as keeping air out of a wet-type dialyzer (preventing air block).</li>
@@ -3801,9 +3833,10 @@
 
   // ===== 開始画面（開いたとき）・完了画面の次の一手・紙吹雪 =====
   const INTRO_KEY = 'hdSetupSimIntroSkip';
-  let introOpen = false;
+  var introOpen = false;
   function introSkipped() { try { return localStorage.getItem(INTRO_KEY) === '1'; } catch (e) { return false; } }
   function showIntro() {
+    if (document.getElementById('result-modal').style.display === 'flex') return;
     showModal('success', introTitle(), introBody() +
       `<label class="intro-skip"><input type="checkbox" id="intro-skip-chk"> ${t('次から表示しない', 'Do not show this again')}</label>`);
     introOpen = true;
@@ -3830,9 +3863,12 @@
     </div>`;
   }
   // 完了の紙吹雪（2〜3秒で消える。動きを減らす設定の人には出さない）
+  function removeConfetti() { const old = document.getElementById('confetti-canvas'); if (old) old.remove(); }
   function launchConfetti() {
     try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+    removeConfetti();
     const cv = document.createElement('canvas');
+    cv.id = 'confetti-canvas';
     cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483000';
     document.body.appendChild(cv);
     const dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
@@ -3859,13 +3895,13 @@
         else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.sw)) + 1);
         ctx.restore();
       });
-      if (el < DUR + FADE) requestAnimationFrame(frame); else cv.remove();
+      if (el < DUR + FADE && cv.isConnected) requestAnimationFrame(frame); else cv.remove();
     })(t0);
   }
 
   function introTitle() { return t('🩸 血液透析 回路組み・プライミング シミュレーター', '🩸 Hemodialysis Circuit Setup & Priming Simulator'); }
   function introBody() {
-    return t(`
+    return tf(`
       <p>透析を始める前の準備（回路組み〜プライミング〜患者さんへの接続）を、手順どおりに体験する教材です。日本透析医会「感染予防ガイドライン（六訂版）」・日本透析医学会「透析専門研修指導マニュアル［第6版］」と添付文書の手順に沿っています。</p>
       <p style="margin-bottom:2px"><strong>流れ</strong></p>
       <ol class="intro-flow" style="margin-top:0">
@@ -3909,6 +3945,10 @@
 
   function resetGame() {
     hideBubble();
+    if (activeDrag) { activeDrag = null; dragWire.setAttribute('visibility', 'hidden'); }
+    highlightFreePorts(false);
+    wireMissCount = 0;
+    removeConfetti();
     levelTrainingPassed = false;
     if (!isAnimating) holdFlowSound(false);
     if (isAnimating) return;
