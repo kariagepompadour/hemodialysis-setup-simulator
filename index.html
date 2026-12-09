@@ -151,6 +151,9 @@
   }
   .modal-body { overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; flex: 1 1 auto; }
   .modal-close { flex: 0 0 auto; }
+  svg [tabindex]:focus { outline: none; }
+  svg [tabindex]:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
+
   .modal-box.success { border-color: var(--accent-green); }
   .next-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   .next-actions .na-btn { flex: 1 1 200px; padding: 10px 12px; border-radius: 8px; font-weight: bold; font-size: 0.92rem;
@@ -665,7 +668,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-09b';
+  const APP_VERSION = '2026-12-09c';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -2406,6 +2409,7 @@
         '<strong>Start by placing the parts.</strong><br>Drag each part from the tray below onto its dashed slot on the console. Stuck? "💡 Lecture" shows the next step.'), 7000);
   }
   document.addEventListener('DOMContentLoaded', () => {
+    enableKeyboardControls();
     applyLangParam();
     setTimeout(() => { if (introSkipped()) showStartHint(); else showIntro(); }, 700);
   });
@@ -3935,6 +3939,22 @@
         <li>Stuck? "💡 Lecture" highlights what to touch next</li>
       </ul>
       <p>The "Level" course lets you practise just the chamber levels.</p>`);
+  }
+
+
+  // キーボードだけでも操作できるように：押せる図形を Tab で選べるようにし、Enter・スペースで押す
+  function enableKeyboardControls(extra) {
+    const bind = (el, fire) => {
+      if (el.hasAttribute('data-kb')) return;
+      el.setAttribute('data-kb', '1'); el.setAttribute('tabindex', '0'); el.setAttribute('role', 'button');
+      el.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault(); e.stopPropagation();
+        fire();
+      });
+    };
+    document.querySelectorAll('svg [onclick]').forEach(el => bind(el, () => el.dispatchEvent(new MouseEvent('click', { bubbles: true }))));
+    (extra || []).forEach(([el, fire]) => el && bind(el, fire));
   }
 
   function closeModal() {
