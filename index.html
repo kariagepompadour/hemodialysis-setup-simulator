@@ -668,7 +668,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-09c';
+  const APP_VERSION = '2026-12-09d';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -689,7 +689,9 @@
           if (sessionStorage.getItem('hdsim-update-tried') === m[1]) return;
           sessionStorage.setItem('hdsim-update-tried', m[1]);
         } catch (e) { return; }
-        location.replace(location.pathname + '?v=' + m[1] + (langQ ? '&lang=' + langQ : '') + location.hash);
+        let lq = langQ;
+        try { if (currentLang === 'en' || currentLang === 'ja') lq = currentLang; } catch (e) {}   // 確認中に切り替えた言語も引き継ぐ
+        location.replace(location.pathname + '?v=' + m[1] + (lq ? '&lang=' + lq : '') + location.hash);
       })
       .catch(() => {});                                   // 電波が悪い・オフラインのときはそのまま使う
   })();
@@ -753,8 +755,12 @@
 
   // スペースキーで血液ポンプの運転/停止をトグル（PC操作性向上）
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && !e.repeat && document.getElementById('result-modal').style.display !== 'flex') {
+    if (e.code === 'Space' && document.getElementById('result-modal').style.display !== 'flex') {
+      // ヘッダーのボタンなどを選んでいるときの Space は、そのボタンを押す（ポンプは動かさない）
+      const ae = document.activeElement;
+      if (ae && ae.closest && ae.closest('button, a, input, select, textarea')) return;
       e.preventDefault();
+      if (e.repeat) return;
       toggleManualPump();
     }
   });
@@ -1166,6 +1172,13 @@
           svgEl: document.getElementById('heparin-bg'), pad: 10,
           msg: t('💡 レクチャー: 洗浄充塡が終わりました。シリンジポンプのヘパリンをタップして、注入ラインに接続してください（注入は治療開始のあと）',
                  '💡 Lecture: Priming is done. Tap the heparin in the syringe pump to connect it to the anticoagulant line (start the infusion after treatment begins).')
+        };
+      }
+      if (manualPumpRunning) {
+        return {
+          svgEl: document.getElementById('manual-pump-bg'), pad: 14,
+          msg: t('💡 レクチャー: 患者へ繋ぐ前に、まず血液ポンプを「停止中」にしてください（回したままクランプを閉じると、回路が陰圧になります）',
+                 '💡 Lecture: First STOP the blood pump before connecting to the patient (shutting clamps with it running creates negative pressure).')
         };
       }
       if (clamps.fluid) {
@@ -1847,6 +1860,7 @@
   }
   // 生食を使う（生食モードのみ）。空になったらポンプを止めて、新しいバッグに交換したことを知らせる
   function useSaline(ml, flushMl = 0) {
+    if (currentMode === 'saline') flushMl = Math.min(flushMl, Math.max(0, salineML));   // バッグに残っている分しか送れない
     if (!bloodPrimed && flushMl) { primeUsedML += flushMl; flushProgress = Math.min(1, primeUsedML / FLUSH_ML); }
     if (currentMode !== 'saline' || salineML <= 0) return;
     salineML = Math.max(0, salineML - ml);
@@ -2564,7 +2578,8 @@
       renderTubes();
       updateSelectedPortRing();
       updateUI(true);
-      if (!wasAllPlaced && allPartsPlaced() && connections.length === 0 && courseType !== 'level') setTimeout(bubbleStartWiring, 120);
+      if (cfg.snapped) refreshPhaseTexts();   // 洗浄後にヘパリンを置いたときなど、帯の文を今の状態に
+      if (!wasAllPlaced && allPartsPlaced() && connections.length === 0 && courseType !== 'level') scheduleStartWiring();
     } else if (activeDrag.type === 'wire') {
       dragWire.setAttribute('visibility', 'hidden');
       highlightFreePorts(false);
@@ -2572,27 +2587,8 @@
 
       if (!hasDraggedWire) {
         const tappedPort = activeDrag.startPort;
-        if (selectedPortForTap && selectedPortForTap !== tappedPort) {
-          const ok = userConnect(selectedPortForTap, tappedPort);
-          selectedPortForTap = null;
-          updateSelectedPortRing();
-          if (ok) playTone(880, 'triangle', 0.1);
-          updateUI(true);
-        } else if (selectedPortForTap === tappedPort) {
-          selectedPortForTap = null;          // 同じポートをもう一度タップ → 選択を取り消すだけ
-          updateSelectedPortRing();
-        } else {
-          const isAlreadyConnected = connections.some(c => c.from === tappedPort || c.to === tappedPort);
-          if (isAlreadyConnected && !tipMovable(tappedPort)) {
-            bubbleLineLocked(tappedPort);
-          } else {
-            selectedPortForTap = tappedPort;
-            updateSelectedPortRing();
-            playTone(640, 'sine', 0.07);
-            if (lectureActive) updateUI(true);   // レクチャーを「次に相手をタップ」に切り替える
-          }
-        }
         activeDrag = null;
+        portTap(tappedPort);
         return;
       }
 
@@ -2746,6 +2742,14 @@
         '<strong>All parts are placed. Now connect the circuit.</strong><br>Drag from a part\'s port (○) to the port it connects to, and complete the circuit (or tap one ○, then the other). Start here. Stuck? "💡 Lecture" shows the next line.'), 9000);
   }
   let wireMissCount = 0;
+  let wiringHintTimer = null;
+  function scheduleStartWiring() {
+    clearTimeout(wiringHintTimer);
+    wiringHintTimer = setTimeout(() => {
+      wiringHintTimer = null;
+      if (allPartsPlaced() && connections.length === 0 && courseType !== 'level') bubbleStartWiring();
+    }, 120);
+  }
 
   function bubblePlacePartsFirst() {
     playTone(220, 'sawtooth', 0.15);
@@ -2821,6 +2825,69 @@
     }
   }
 
+  // 接続口のタップ（2回のタップで結線）。キーボードの Enter からも呼ぶ
+  function portTap(tappedPort) {
+    if (selectedPortForTap && selectedPortForTap !== tappedPort) {
+      const ok = userConnect(selectedPortForTap, tappedPort);
+      selectedPortForTap = null;
+      updateSelectedPortRing();
+      if (ok) playTone(880, 'triangle', 0.1);
+      updateUI(true);
+    } else if (selectedPortForTap === tappedPort) {
+      selectedPortForTap = null;          // 同じポートをもう一度タップ → 選択を取り消すだけ
+      updateSelectedPortRing();
+      if (lectureActive) updateUI(true);  // レクチャーの「次に相手をタップ」も取り消す
+    } else {
+      const isAlreadyConnected = connections.some(c => c.from === tappedPort || c.to === tappedPort);
+      if (isAlreadyConnected && !tipMovable(tappedPort)) {
+        bubbleLineLocked(tappedPort);
+      } else {
+        selectedPortForTap = tappedPort;
+        updateSelectedPortRing();
+        playTone(640, 'sine', 0.07);
+        if (lectureActive) updateUI(true);   // レクチャーを「次に相手をタップ」に切り替える
+      }
+    }
+  }
+  // キーボード：パーツは Enter で点線の枠へ置く（ヘパリンは置いたあと Enter で接続・注入開始）
+  function placePartByKey(id) {
+    if (isAnimating || dialysisStarted) return;
+    const cfg = partsConfig[id];
+    if (!cfg) return;
+    if (cfg.snapped) { if (id === 'heparin') heparinTap(); return; }
+    if (bloodPrimed && id !== 'heparin') return;
+    const wasAllPlaced = allPartsPlaced();
+    cfg.el.setAttribute('transform', `translate(${cfg.targetX}, ${cfg.targetY})`);
+    cfg.snapped = true;
+    playTone(780, 'sine', 0.1);
+    renderTubes();
+    updateSelectedPortRing();
+    updateUI(true);
+    refreshPhaseTexts();
+    if (!wasAllPlaced && allPartsPlaced() && connections.length === 0 && courseType !== 'level') scheduleStartWiring();
+  }
+  // パーツと接続口を Tab で選べるようにする（接続口は描き直しで増えるので、そのたびに付ける）
+  function refreshKbTargets() {
+    svg.querySelectorAll('.port-visual:not([tabindex]), .draggable-part:not([tabindex])').forEach(el => {
+      el.setAttribute('tabindex', '0'); el.setAttribute('role', 'button');
+    });
+  }
+  svg.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const port = e.target.closest && e.target.closest('.port-visual');
+    const part = e.target.closest && e.target.closest('.draggable-part');
+    if (!port && !part) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.repeat) return;
+    if (port) {
+      if (isAnimating || dialysisStarted) return;
+      if (!allPartsPlaced()) { bubblePlacePartsFirst(); return; }
+      portTap(port.getAttribute('data-port'));
+      return;
+    }
+    placePartByKey(part.getAttribute('data-part'));
+  });
+
   // ポートから線を引き始める（ドラッグでつなぐ／指を離さずに放せばタップ扱い）
   function startWireDrag(port, e) {
     const startPt = getPortCenter(port);
@@ -2833,6 +2900,16 @@
     playTone(520, 'triangle', 0.06);
   }
 
+  // 穿刺針へつなぎ替えるとき、先端のクランプが開いていたら止める（どちらの順につないでも）
+  function tipClampOpenBlocks(needle) {
+    const tipClamp = needle === 'shunt_a' ? 'a' : 'v';
+    if (!clamps[tipClamp]) return false;
+    playTone(220, 'sawtooth', 0.15);
+    showBubble(document.getElementById(`clamp-${tipClamp}-bg`),
+      tf(`<strong>先端のクランプを閉じたまま、つなぎ替えます。</strong><br>「${clampLabel(tipClamp)[0]}」が開いています。開けたまま外すと生食がこぼれ、空気が入ります。「閉」にしてから穿刺針へつなぎ、つないだあとで開けます。`,
+         `<strong>Keep the tip clamp shut while reconnecting.</strong><br>The "${clampLabel(tipClamp)[1]}" clamp is open: disconnecting with it open spills saline and lets air in. SHUT it, connect to the needle, then open it.`));
+    return true;
+  }
   // 利用者の操作で結線するとき（正しい組み合わせだけつなぐ）
   function userConnect(p1, p2) {
     const already = connections.some(c => (c.from === p1 && c.to === p2) || (c.from === p2 && c.to === p1));
@@ -2847,14 +2924,7 @@
         return false;
       }
       if (connections.some(c => (c.from === swap[2] && c.to === swap[1]) || (c.from === swap[1] && c.to === swap[2]))) { bubbleLineLocked(swap[1]); return false; }
-      const tipClamp = swap[0] === 'tip_a' ? 'a' : 'v';
-      if (clamps[tipClamp]) {
-        playTone(220, 'sawtooth', 0.15);
-        showBubble(document.getElementById(`clamp-${tipClamp}-bg`),
-          tf(`<strong>先端のクランプを閉じたまま、つなぎ替えます。</strong><br>「${clampLabel(tipClamp)[0]}」が開いています。開けたまま外すと生食がこぼれ、空気が入ります。「閉」にしてから穿刺針へつなぎ、つないだあとで開けます。`,
-             `<strong>Keep the tip clamp shut while reconnecting.</strong><br>The "${clampLabel(tipClamp)[1]}" clamp is open: disconnecting with it open spills saline and lets air in. SHUT it, connect to the needle, then open it.`));
-        return false;
-      }
+      if (tipClampOpenBlocks(swap[1])) return false;
       addOrReplaceConnection(swap[2], swap[1]);
       return true;
     }
@@ -2887,6 +2957,8 @@
         showBubble(document.querySelector(`.port-visual[data-port="${p2}"]`) || document.querySelector(`.port-visual[data-port="${p1}"]`), problem);
         return false;
       }
+      const needle = [p1, p2].find(q => q === 'shunt_a' || q === 'shunt_v');
+      if (needle && tipClampOpenBlocks(needle)) return false;
     }
     addOrReplaceConnection(p1, p2);
     return true;
@@ -3115,6 +3187,10 @@
   }
 
   function renderTubes() {
+    renderTubesInner();
+    refreshKbTargets();
+  }
+  function renderTubesInner() {
     updateDialyzerFibers();
     Object.values(partsConfig).forEach(c => c.el.classList.toggle('part-locked', c.snapped));
     tubesLayer.innerHTML = '';
@@ -3208,6 +3284,7 @@
       hitArea.setAttribute('stroke-width', '24'); hitArea.setAttribute('stroke-linecap', 'round');
       hitArea.addEventListener('pointerdown', (e) => {
         if (isAnimating || dialysisStarted) return;
+        if (activeDrag) { e.stopPropagation(); return; }   // ドラッグ中の2本目の指は無視
         e.stopPropagation();
         const portUnder = document.elementsFromPoint(e.clientX, e.clientY).find(el => el.matches && el.matches('.port-hit, .port-visual'));
         if (portUnder && allPartsPlaced()) { startWireDrag(portUnder.getAttribute('data-port'), e); return; }   // 線と重なったポートはポートとして扱う
@@ -3944,17 +4021,19 @@
 
   // キーボードだけでも操作できるように：押せる図形を Tab で選べるようにし、Enter・スペースで押す
   function enableKeyboardControls(extra) {
+    // 装置の図形は Enter で押す（Space はいつでも血液ポンプの運転/停止。画面の案内どおり）。押しっぱなしの繰り返しは無視
     const bind = (el, fire) => {
       if (el.hasAttribute('data-kb')) return;
       el.setAttribute('data-kb', '1'); el.setAttribute('tabindex', '0'); el.setAttribute('role', 'button');
       el.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (e.key !== 'Enter') return;
         e.preventDefault(); e.stopPropagation();
+        if (e.repeat) return;
         fire();
       });
     };
-    document.querySelectorAll('svg [onclick]').forEach(el => bind(el, () => el.dispatchEvent(new MouseEvent('click', { bubbles: true }))));
     (extra || []).forEach(([el, fire]) => el && bind(el, fire));
+    document.querySelectorAll('svg [onclick]:not(.draggable-part)').forEach(el => bind(el, () => el.dispatchEvent(new MouseEvent('click', { bubbles: true }))));
   }
 
   function closeModal() {
@@ -3968,6 +4047,7 @@
     if (activeDrag) { activeDrag = null; dragWire.setAttribute('visibility', 'hidden'); }
     highlightFreePorts(false);
     wireMissCount = 0;
+    clearTimeout(wiringHintTimer); wiringHintTimer = null;
     removeConfetti();
     levelTrainingPassed = false;
     if (!isAnimating) holdFlowSound(false);
