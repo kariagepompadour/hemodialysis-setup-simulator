@@ -1,7 +1,7 @@
 # Hemodialysis Circuit Setup & Priming Simulator
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Platform](https://img.shields.io/badge/Platform-Web%20Browser%20(PC%20%2F%20Smartphone)-green)
+![Platform](https://img.shields.io/badge/Platform-Web%20Browser%20(PC%20%2F%20Tablet)-green)
 ![Language](https://img.shields.io/badge/Language-English%20%2F%20Japanese-orange)
 
 <table>
@@ -15,6 +15,8 @@ An interactive, browser-based educational simulator designed for dialysis nurses
 With the widespread adoption of automated dialysis consoles, staff have fewer opportunities to practice manual priming and air-removal skills required during emergencies or air-intrusion events. Includes a **"💡 Lecture" button** that circles and blinks the next recommended control whenever a beginner gets stuck.
 
 **Live demo:** https://kariagepompadour.github.io/hemodialysis-setup-simulator/
+
+**Recommended:** a PC or tablet (it opens on a phone, but the screen is small and hard to operate)
 
 **Bug reports & feedback:** use the "📮 Feedback" button in the app, or [this form](https://docs.google.com/forms/d/e/1FAIpQLSeFubPbCMs8x3hFxMKXE5KsN56Ke3uGzG4L-SAMbI5nE-nPog/viewform) (we cannot promise individual replies)
 
@@ -38,7 +40,7 @@ With the widespread adoption of automated dialysis consoles, staff have fewer op
    - Switch instantly between English and Japanese in the top header; all console LCD messages, clamp labels, step guidance, and alarm dialogs update dynamically.
 2. **"💡 Lecture" Button (Next-Step Spotlight)**
    - Whenever a trainee is unsure what to click next, toggling **"💡 Lecture"** highlights the exact next part, port, clamp, pump switch, or action button with a blinking ring and explains why. Even after mistaken clamp or pump operations, following the Lecture always leads back onto the procedure.
-   - A start screen summarizes the flow and controls when the app opens ("Do not show this again" to skip). Once all parts are placed, a bubble explains how to drag from a port (○) to its partner, and free ports glow while a line is being dragged. The completion screen offers "Start over" or continuing to the blood return app.
+   - A start screen summarizes the flow and controls when the app opens ("Do not show this again" to skip). Once all parts are placed, a bubble explains how to drag from a port (○) to its partner, and free ports glow while a line is being dragged. The completion screen offers "Start over" or continuing to the blood return app. "▶ Rinseback app" in the header also switches at any time (it asks first if you are mid-practice).
    - Without the Lecture, if saline does not flow during flushing because a clamp or the dialyzer orientation is wrong, the status bar shows a checklist of what is required (✔ / ✖) so trainees can see what to fix.
 3. **Dual Training Courses**
    - **Full Procedure:** Assemble the circuit → shut every clamp to seal it → connect saline (or substitution fluid) → fill the arterial tip by gravity → flush the whole circuit with saline using the pump (dialyzer inverted, blue V-side up) → set both drip chamber levels to 2/3–3/4 (if low, open the level line and raise it with the pump; if high, stop the pump and let air in to lower it) → flip the dialyzer upright (red A-side up) for counter-current dialysate priming → set the heparin syringe from the parts tray in the syringe pump and connect it to the anticoagulant line after priming (JADP GL Ch. 1) → close every clamp except the A-chamber outlet → reconnect directly to the patient's AV fistula needles and start dialysis → finally tap the syringe pump to start the anticoagulant (initial dose, then continuous infusion).

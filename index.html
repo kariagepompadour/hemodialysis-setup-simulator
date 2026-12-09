@@ -45,6 +45,12 @@
   .readme-btn { text-decoration: none; display: inline-flex; align-items: center; border-left: 1px solid #334155; border-radius: 0 4px 4px 0; margin-left: 2px; }
   .readme-btn:hover { color: #e2e8f0; background: #1e293b; }
   #feedback-link { margin-left: 0; }
+  #other-app-link { margin-left: 0; color: #7dd3fc; }
+  #other-app-link:hover { color: #e0f2fe; }
+  .intro-link a { color: #7dd3fc; }
+  .intro-device { font-size: 0.85em; color: #94a3b8; }
+  .intro-device-top { display: none; margin: 0 0 10px; padding: 6px 9px; border-radius: 6px; background: #422006; border: 1px solid #b45309; color: #fde68a; font-size: 0.9em; }
+  @media (max-width: 700px) { .intro-device-top { display: block; } .intro-device { display: none; } }
   @media (max-width: 700px) { .fb-txt { display: none; } }
   /* その場の吹き出し（画面を暗くせず、対象を矢印で指す短い案内） */
   .hint-bubble { position: fixed; z-index: 9000; max-width: 290px; background: #1e293b; color: #f8fafc; border: 2px solid #f59e0b; border-radius: 10px; padding: 8px 11px; font-size: 12.5px; line-height: 1.5; box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; }
@@ -190,6 +196,7 @@
       <button id="lang-en" class="mode-btn" onclick="setLang('en')">EN</button>
       <a id="readme-link" class="mode-btn readme-btn" href="https://github.com/kariagepompadour/hemodialysis-setup-simulator/blob/main/README.ja.md" target="_blank" rel="noopener" title="使い方・解説（GitHub）">📖 README</a>
       <a id="feedback-link" class="mode-btn readme-btn" href="https://docs.google.com/forms/d/e/1FAIpQLSeFubPbCMs8x3hFxMKXE5KsN56Ke3uGzG4L-SAMbI5nE-nPog/viewform" target="_blank" rel="noopener" onclick="return openFeedbackForm(event)" title="不具合・ご意見を送る（Googleフォーム）">📮<span class="fb-txt"> 不具合報告</span></a>
+      <a id="other-app-link" class="mode-btn readme-btn" href="https://kariagepompadour.github.io/hemodialysis-blood-return-simulator/?lang=ja" onclick="return goOtherApp(event)" title="続けて「返血・抜針・止血シミュレーター」へ">▶ 返血アプリ</a>
     </div>
     <div class="mode-switch">
       <button id="course-full" class="mode-btn train-active" onclick="setCourse('full')">フル工程</button>
@@ -668,7 +675,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-09d';
+  const APP_VERSION = '2026-12-09e';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -807,6 +814,9 @@
     const fb = document.getElementById('feedback-link');
     fb.querySelector('.fb-txt').textContent = lang === 'ja' ? ' 不具合報告' : ' Feedback';
     fb.title = lang === 'ja' ? '不具合・ご意見を送る（Googleフォーム）' : 'Send a bug report or feedback (Google Form)';
+    const oa = document.getElementById('other-app-link');
+    oa.href = otherAppURL(); oa.textContent = lang === 'ja' ? '▶ 返血アプリ' : '▶ Rinseback app';
+    oa.title = lang === 'ja' ? '続けて「返血・抜針・止血シミュレーター」へ' : 'Go on to the Rinseback & Termination Simulator';
     applyStaticTranslations();
     updateClampUI();
     applyDialyzerRotation();
@@ -2424,6 +2434,7 @@
   }
   document.addEventListener('DOMContentLoaded', () => {
     enableKeyboardControls();
+    baselineSig = progressSig();
     applyLangParam();
     setTimeout(() => { if (introSkipped()) showStartHint(); else showIntro(); }, 700);
   });
@@ -3937,10 +3948,31 @@
       if ((q === 'en' || q === 'ja') && q !== currentLang) setLang(q);
     } catch (e) {}
   }
+  // ===== もう一方のアプリへ（言語を引き継ぐ。練習の途中なら確認してから移る） =====
+  const OTHER_APP_URL = 'https://kariagepompadour.github.io/hemodialysis-blood-return-simulator/';
+  function otherAppURL() { return OTHER_APP_URL + '?lang=' + currentLang; }
+  // 開いた直後・リセット直後の状態を覚えておき、そこから変わっていれば「練習の途中」とみなす（クリア後は確認しない）
+  function progressSig() { try { return JSON.stringify([connections.length, Object.values(partsConfig).map(c => !!c.snapped), dialyzerInverted, clamps, levelA, levelV, manualPumpRunning, flushProgress, salineML, tipFill, aTipPrimed, dialysateFill, heparinConnected, readyForShunt, dialysisStarted]); } catch (e) { return ''; } }
+  var baselineSig = null;
+  function practiceInProgress() { return !(anticoagStarted || levelTrainingPassed) && baselineSig !== null && progressSig() !== baselineSig; }
+  function goOtherApp(ev) {
+    if (!practiceInProgress()) {
+      if (ev && ev.currentTarget && ev.currentTarget.href) ev.currentTarget.href = otherAppURL();
+      return true;
+    }
+    if (ev) ev.preventDefault();
+    showModal('success', t('練習の途中です', 'Practice in progress'),
+      `<p>${t('返血アプリに移ると、ここまでの操作は残りません。移りますか？', 'If you move to the rinseback app, your progress here will be lost. Move anyway?')}</p>
+      <div class="next-actions">
+        <button class="na-btn" onclick="closeModal()">${t('このまま続ける', 'Keep practising')}</button>
+        <a class="na-btn primary" href="${otherAppURL()}">${t('▶ 返血アプリへ移る', '▶ Rinseback app')}</a>
+      </div>`);
+    return false;
+  }
   function nextActionsHTML() {
     return `<div class="next-actions">
       <button class="na-btn" onclick="closeModal(); resetGame();">${t('🔁 最初からもう一度', '🔁 Start over')}</button>
-      <a class="na-btn primary" href="https://kariagepompadour.github.io/hemodialysis-blood-return-simulator/?lang=${currentLang}">${t('▶ 続けて「返血・抜針・止血」を練習する', '▶ Practise rinseback, needle removal & hemostasis next')}</a>
+      <a class="na-btn primary" href="${otherAppURL()}">${t('▶ 続けて「返血・抜針・止血」を練習する', '▶ Practise rinseback, needle removal & hemostasis next')}</a>
     </div>`;
   }
   // 完了の紙吹雪（2〜3秒で消える。動きを減らす設定の人には出さない）
@@ -3983,6 +4015,7 @@
   function introTitle() { return t('🩸 血液透析 回路組み・プライミング シミュレーター', '🩸 Hemodialysis Circuit Setup & Priming Simulator'); }
   function introBody() {
     return tf(`
+      <p class="intro-device-top">📱 PC・タブレットでの利用をおすすめします（スマホでも開けますが、画面が小さく操作しにくいです）。</p>
       <p>透析を始める前の準備（回路組み〜プライミング〜患者さんへの接続）を、手順どおりに体験する教材です。日本透析医会「感染予防ガイドライン（六訂版）」・日本透析医学会「透析専門研修指導マニュアル［第6版］」と添付文書の手順に沿っています。</p>
       <p style="margin-bottom:2px"><strong>流れ</strong></p>
       <ol class="intro-flow" style="margin-top:0">
@@ -3998,8 +4031,11 @@
         <li>クランプ・ポンプ・ダイアライザの向き：タップで切り替え</li>
         <li>迷ったら「💡 レクチャー」が、次に触る場所を光らせて案内します</li>
       </ul>
-      <p>上の「液面調整」コースでは、液面合わせだけを繰り返し練習できます。</p>`,
+      <p>上の「液面調整」コースでは、液面合わせだけを繰り返し練習できます。</p>
+      <p class="intro-link">治療の終わり（返血・抜針・止血）は、<a href="${otherAppURL()}" onclick="return goOtherApp(event)">「返血・抜針・止血シミュレーター」</a>で続けて練習できます（画面上の「▶ 返血アプリ」からも移れます）。</p>
+      <p class="intro-device">※ PC・タブレットでの利用をおすすめします（スマホでも開けますが、画面が小さく操作しにくいです）。</p>`,
     `
+      <p class="intro-device-top">📱 Best on a PC or tablet. It opens on a phone, but the screen is small and hard to operate.</p>
       <p>A teaching tool for the preparation before dialysis (circuit setup, priming and connecting the patient), step by step, following the JADP infection control guideline (6th ed.), the JSDT specialist training manual (6th ed.) and package inserts.</p>
       <p style="margin-bottom:2px"><strong>Flow</strong></p>
       <ol class="intro-flow" style="margin-top:0">
@@ -4015,7 +4051,9 @@
         <li>Clamps, pump, dialyzer orientation: tap to toggle</li>
         <li>Stuck? "💡 Lecture" highlights what to touch next</li>
       </ul>
-      <p>The "Level" course lets you practise just the chamber levels.</p>`);
+      <p>The "Level" course lets you practise just the chamber levels.</p>
+      <p class="intro-link">The end of the session (rinseback, needle removal, hemostasis) can be practised next in the <a href="${otherAppURL()}" onclick="return goOtherApp(event)">Rinseback & Termination Simulator</a> (also from "▶ Rinseback app" at the top).</p>
+      <p class="intro-device">* Best on a PC or tablet. It opens on a phone, but the screen is small and hard to operate.</p>`);
   }
 
 
@@ -4042,7 +4080,8 @@
     if (introOpen) finishIntro();
   }
 
-  function resetGame() {
+  function resetGame() { resetGameCore(); if (!isAnimating) baselineSig = progressSig(); }
+  function resetGameCore() {
     hideBubble();
     if (activeDrag) { activeDrag = null; dragWire.setAttribute('visibility', 'hidden'); }
     highlightFreePorts(false);
