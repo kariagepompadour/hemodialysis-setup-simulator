@@ -72,6 +72,14 @@ Each time you turn the dialyzer with "⇅", a bubble shows which step that orien
 - With conventional circuits, some units prime with the A-chamber upside down, explained as keeping air out of a wet-type dialyzer (preventing air block).
 - Some units use circuits with a V-chamber only. This app uses the JSDT standardized circuit (A- and V-chambers, each with a level line).
 
+## 💡 Tip: Taping the Needle Connection
+
+After the circuit is connected to the needle, it is taped down so it cannot slip out. How it's taped varies by unit; two named methods are "alpha fixation" and "ohm fixation". This app's scope ends at the connection itself and does not cover taping -- follow your unit's manual for the actual technique.
+
+## 💡 Tip: Connecting the Dialyzer to the Blood Lines
+
+The fitting between the dialyzer and the blood-line connector should be seated neither loosely nor pushed in too far -- seated until it clicks is the usual guide. A loose fit can later trigger a blood-leak alarm.
+
 ## Related Educational Tools
 - **[Virtual Anesthesia Machine — B. Braun Diapact CRRT Simulation (University of Florida)](https://vam.anest.ufl.edu/simulations/dialysissimulation.php):** Transparent schematic simulation of continuous renal replacement therapy (CVVH).
 - **[OPENPediatrics Peritoneal Dialysis Simulator](https://www.openpediatrics.org/assets/simulator/peritoneal-dialysis-simulator):** Virtual simulator for pediatric peritoneal dialysis procedures.

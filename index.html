@@ -675,7 +675,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-09e';
+  const APP_VERSION = '2026-12-09f';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -3874,6 +3874,10 @@
           <li>従来型の回路では、Aチャンバを逆さにしてプライミングする施設があります。ウェット型ダイアライザにエアを入れない（エアブロックを防ぐ）ためと説明されています。</li>
           <li>Vチャンバだけの回路（Aチャンバがない回路）を使う施設もあります。このアプリは、学会の標準化回路（A・Vチャンバとも液面調整ラインあり）で作っています。</li>
         </ul>
+        <p style="margin:8px 0 4px"><strong>💡 豆知識：穿刺針接続後のテープ固定</strong></p>
+        <p style="margin:0">穿刺針を回路につないだあとは、抜けないようにテープで固定します。固定の仕方は施設でまちまちで、「アルファ固定」「オーム固定」などの名前で呼ばれる方法があります。このアプリは接続までを練習範囲にしており、固定の手技は扱っていません。実際のやり方は施設のマニュアルに従います。</p>
+        <p style="margin:8px 0 4px"><strong>💡 豆知識：ダイアライザとカブラの接続</strong></p>
+        <p style="margin:0">ダイアライザと血液回路（カブラ）の接続は、緩すぎても奥まで差し込みすぎてもいけません。「カチッ」と音がするところまで差し込むのが目安とされています。接続が緩いと、漏血警報の原因になることがあります。</p>
       </div>
     `, `
       <p>All steps from circuit assembly, tip filling, blood-side flushing and chamber levels (2/3–3/4) to dialysate priming, anticoagulant connection, AVF needle connection, treatment start and starting the anticoagulant have been completed safely, aligned with the <strong>Japanese Association of Dialysis Physicians Guidelines (6th ed.)</strong> and the <strong>Japanese Society for Dialysis Therapy Specialist Training Manual (6th ed.)</strong>!</p>
@@ -3904,6 +3908,10 @@
           <li>With conventional circuits, some units prime with the A-chamber upside down, explained as keeping air out of a wet-type dialyzer (preventing air block).</li>
           <li>Some units use circuits with a V-chamber only. This app uses the JSDT standardized circuit (A- and V-chambers, each with a level line).</li>
         </ul>
+        <p style="margin:8px 0 4px"><strong>💡 Tip: taping the needle connection</strong></p>
+        <p style="margin:0">After the circuit is connected to the needle, it is taped down so it cannot slip out. How it's taped varies by unit; two named methods are "alpha fixation" and "ohm fixation". This app's scope ends at the connection itself and does not cover taping -- follow your unit's manual for the actual technique.</p>
+        <p style="margin:8px 0 4px"><strong>💡 Tip: connecting the dialyzer to the blood lines</strong></p>
+        <p style="margin:0">The fitting between the dialyzer and the blood-line connector should be seated neither loosely nor pushed in too far -- seated until it clicks is the usual guide. A loose fit can later trigger a blood-leak alarm.</p>
       </div>
     `));
     launchConfetti();
