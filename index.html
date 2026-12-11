@@ -496,8 +496,8 @@
         <text id="note-2" x="7" y="48" fill="#38bdf8" font-size="7.5">② 補液・A先端:開→落差で先端充填→閉</text>
         <text id="note-3" x="7" y="60" fill="#38bdf8" font-size="7.5">③ 青上・A出口/V先端:開・液面調整:閉</text>
         <text id="note-4" x="7" y="72" fill="#38bdf8" font-size="7.5">   →ポンプ運転で回路全体を洗浄</text>
-        <text id="note-5" x="7" y="84" fill="#38bdf8" font-size="7.5">④ 液面調整:開→低:ポンプで上げ/高:停止▼</text>
-        <text id="note-6" x="7" y="96" fill="#34d399" font-size="7.5">   2/3〜3/4に合わせて「閉」</text>
+        <text id="note-5" x="7" y="84" fill="#38bdf8" font-size="7.5">④ 出口閉→液面調整:開→ポンプで上げ</text>
+        <text id="note-6" x="7" y="96" fill="#34d399" font-size="7.5">   2/3〜3/4で閉→出口開(V同様)</text>
         <text id="note-7" x="7" y="108" fill="#34d399" font-size="7.5">⑤ 正位(赤上)→透析液側を向流充填</text>
         <text id="note-8" x="7" y="120" fill="#fca5a5" font-size="7.5">⑥ A出口以外を閉→穿刺針へ接続</text>
         <text id="credit-line" x="7" y="158" fill="#64748b" font-size="7.2" font-weight="bold">BY KARIAGEPOMPADOUR · <tspan id="app-version-label"></tspan></text>
@@ -652,7 +652,7 @@
         <rect x="0" y="0" width="335" height="86" rx="8" fill="#0f172a" stroke="#334155"/>
         <text id="help-t" x="12" y="19" fill="#38bdf8" font-size="11" font-weight="bold">💡 ポンプで洗浄 → 液面を2/3〜3/4に整える</text>
         <text id="help-1" x="12" y="36" fill="#cbd5e1" font-size="9.5">・ポンプ「運転」で、生食が回路全体を進んで洗い流します</text>
-        <text id="help-2" x="12" y="52" fill="#cbd5e1" font-size="9.5">・液面調整「開」で、低い→ポンプで上げる／高い→停止して▼</text>
+        <text id="help-2" x="12" y="52" fill="#cbd5e1" font-size="9.5">・出口を閉→液面調整「開」:低→上げ・2/3〜3/4で閉/出口開</text>
         <text id="help-3" x="12" y="68" fill="#fbbf24" font-size="9.5">・PCではSpaceキーでもポンプの運転／停止を切り替えられます</text>
       </g>
     </g>
@@ -675,7 +675,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-09f';
+  const APP_VERSION = '2026-12-11a';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -874,7 +874,8 @@
     return null;
   }
 
-  // STEP3・液面調整コース：A→Vの順に、液面調整を「開」→（低い）ポンプ運転で上げる／（高い）ポンプ停止で▼ →2/3〜3/4で「閉」
+  // STEP3・液面調整コース：A→Vの順に、その側の出口を「閉」にしてから液面調整を「開」→（低い）ポンプ運転で上げる／（高い）ポンプ停止で▼
+  // →2/3〜3/4で液面調整「閉」→出口を「開」に戻す（Vはさらに、Aチャン出口を「開」にしてからV先端を「閉」にする）
   function lectureLevelStep() {
     const pumpHint = (msgJa, msgEn) => ({ svgEl: document.getElementById('manual-pump-bg'), pad: 14, msg: t(`💡 レクチャー: ${msgJa}`, `💡 Lecture: ${msgEn}`) });
     for (const [side, key, other] of [['A', 'apress', 'vpress'], ['V', 'vpress', 'apress']]) {
@@ -889,7 +890,9 @@
           if (!clamps[key]) return lectureClampHint(key, true, `${name}の液面を上げるため`, `To raise the ${name} level, `);
           if (!clamps.fluid) return lectureClampHint('fluid', true, '生食を送るため', 'To send saline, ');
           if (clamps.a) return lectureClampHint('a', false, '空気を引き込まないよう', 'To avoid drawing in air, ');
+          if (side === 'A' && clamps.aout) return lectureClampHint('aout', false, `${name}に生食をためるため`, `To let saline collect in the ${name}, `);
           if (side === 'V' && !clamps.aout) return lectureClampHint('aout', true, 'V側へ生食を送るため', 'To send saline to the V-side, ');
+          if (side === 'V' && clamps.v) return lectureClampHint('v', false, `${name}に生食をためるため`, `To let saline collect in the ${name}, `);
           if (!manualPumpRunning) return pumpHint(`${name}の液面が低いです（${Math.round(lv)}%）。液面調整を開けたまま「ポンプ: 停止中」をタップ（またはSpaceキー）して運転すると、液面が上がります`,
                                                    `${name} level is low (${Math.round(lv)}%). With the level line open, tap "Pump: STOPPED" (or Spacebar) to run it and raise the level.`);
           return { svgEl: document.getElementById(side === 'A' ? 'achamber-liquid' : 'vchamber-liquid'), pad: 22,
@@ -1398,13 +1401,13 @@
         : tf('STEP3: 血液側・透析液側とも充填完了！洗浄充塡が済んだので、トレイの「💉 抗凝固薬」をシリンジポンプに置いてタップし、ヘパリンを接続→ポンプを止め、Aチャン出口以外のクランプを「閉」→「✔ 患者接続準備チェック」',
              'STEP 3: Both sides primed! Set "💉 Anticoagulant" from the tray in the syringe pump and tap it to connect heparin, stop the pump, close every clamp except the A-Outlet, then "✔ Ready Check".'));
     } else if (courseType === 'level') {
-      lcd = [t('液面調整コース', 'Level Course'), t('低い→ポンプで上げる', 'Low: run pump to raise'), t('高い→停止して▼で下げる', 'High: stop pump, ▼ to lower')];
-      set('status-msg', t('【液面調整コース】A・Vチャンバの「液面調整」を「開」→低いときはポンプ運転で上げ、2/3〜3/4（65〜78%）で停止／高いときはポンプ停止で「▼ 液面下げ」→「閉」。両方できたら「✔ 液面 完了チェック」！',
-                          '[Level Course] OPEN each chamber\'s level line: if low, run the pump and stop at 2/3–3/4 (65–78%); if high, stop the pump and use "▼ Lower" -> SHUT. Then click "✔ Check Chamber Levels".'));
+      lcd = [t('液面調整コース', 'Level Course'), t('出口閉→液面調整開→上げ', 'Shut outlet, open level, raise'), t('高い→停止▼/閉→出口開', 'High: stop, ▼ / shut, reopen outlet')];
+      set('status-msg', t('【液面調整コース】A：Aチャン出口を「閉」→A液面調整「開」→低いときはポンプ運転で上げ2/3〜3/4（65〜78%）で停止→A液面調整「閉」→Aチャン出口「開」に戻す。V：Aチャン出口「開」のままV先端を「閉」→V液面調整「開」→同様に上げて2/3〜3/4で「閉」→V先端「開」に戻す。両方できたら「✔ 液面 完了チェック」！',
+                          '[Level Course] A: shut A-Outlet -> open A-Level -> if low, run the pump to raise, stop at 2/3–3/4 (65–78%) -> shut A-Level -> reopen A-Outlet. V: with A-Outlet open, shut V-Tip -> open V-Level -> raise the same way, shut at 2/3–3/4 -> reopen V-Tip. Then click "✔ Check Chamber Levels".'));
     } else if (bloodPrimed) {
-      lcd = [t('STEP 3: 液面調整→透析液側', 'STEP 3: Levels -> Dialysate'), t('液面調整「開」:低い→ポンプで上げる', 'Level line OPEN: low -> run pump'), t('高い→停止して▼ / 2/3〜3/4で「閉」', 'high -> stop, ▼ / SHUT at 2/3–3/4')];
-      set('status-msg', tf('STEP3: 液面調整を「開」→低いときはポンプ運転で上げて2/3〜3/4で停止／高いときはポンプ停止で「▼ 液面下げ」→「閉」。ダイアライザを正位（赤上）に戻して「▶ 透析液側プライミング」（ポンプは回していても止めていてもOK）！',
-                          'STEP 3: OPEN the level line: if low, run the pump and stop at 2/3–3/4; if high, stop the pump and use "▼ Lower" -> SHUT. Turn the dialyzer upright (Red up), then "▶ Prime Dialysate" (pump running or stopped).'));
+      lcd = [t('STEP 3: 液面調整→透析液側', 'STEP 3: Levels -> Dialysate'), t('出口閉→液面調整開→上げ', 'Shut outlet, open level, raise'), t('2/3〜3/4で閉→出口開(V同様)', 'At 2/3–3/4 shut & reopen (V too)')];
+      set('status-msg', tf('STEP3: A：Aチャン出口を「閉」→A液面調整「開」→低いときはポンプ運転で上げて2/3〜3/4で停止→A液面調整「閉」→Aチャン出口「開」に戻す。V：Aチャン出口「開」のままV先端を「閉」→V液面調整「開」→同様に上げて2/3〜3/4で「閉」→V先端「開」。整ったらダイアライザを正位（赤上）に戻して「▶ 透析液側プライミング」！',
+                          'STEP 3: A: shut A-Outlet -> open A-Level -> if low, run the pump to raise, stop at 2/3–3/4 -> shut A-Level -> reopen A-Outlet. V: with A-Outlet open, shut V-Tip -> open V-Level -> raise the same way, shut at 2/3–3/4 -> reopen V-Tip. Then turn the dialyzer upright (Red up) and "▶ Prime Dialysate"!'));
     } else if (aTipPrimed) {
       lcd = [t('STEP 2: 血液側の洗浄', 'STEP 2: Blood-Side Flush'), t('青上・ポンプ運転で回路全体へ', 'Blue up, run pump through circuit'), t(`洗浄 ${flushText()}`, `Flush ${flushText()}`)];
     } else {
@@ -1513,8 +1516,8 @@
     document.getElementById('note-2').textContent = t('② 補液・A先端:開→落差で先端充填→閉', '2. Open fluid & A-Tip: gravity fill, shut');
     document.getElementById('note-3').textContent = t('③ 青上・A出口/V先端:開・液面調整:閉', '3. Blue up, A-Out/V-Tip open, levels shut');
     document.getElementById('note-4').textContent = t('   →ポンプ運転で回路全体を洗浄', '   -> Run pump to flush the circuit');
-    document.getElementById('note-5').textContent = t('④ 液面調整:開→低:ポンプで上げ/高:停止▼', '4. Level line open: low run pump, high ▼');
-    document.getElementById('note-6').textContent = t('   2/3〜3/4に合わせて「閉」', '   to 2/3–3/4, then shut');
+    document.getElementById('note-5').textContent = t('④ 出口閉→液面調整:開→ポンプで上げ', '4. Shut outlet, open level: raise');
+    document.getElementById('note-6').textContent = t('   2/3〜3/4で閉→出口開(V同様)', '   at 2/3–3/4 shut, reopen (V too)');
     document.getElementById('note-7').textContent = t('⑤ 正位(赤上)→透析液側を向流充填', '5. Red up -> prime dialysate side');
     document.getElementById('note-8').textContent = t('⑥ 抗凝固薬接続→A出口以外を閉→穿刺針へ', '6. Heparin, close all but A-Out -> AVF');
 
@@ -1533,7 +1536,7 @@
 
     document.getElementById('help-t').textContent = tf('💡 ポンプで洗浄 → 液面を2/3〜3/4に整える', '💡 Flush with the pump, then set levels to 2/3–3/4');
     document.getElementById('help-1').textContent = tf('・ポンプ「運転」で、生食が回路全体を進んで洗い流します', '• RUN the pump: saline flows through the whole circuit to flush it.');
-    document.getElementById('help-2').textContent = t('・液面調整「開」で、低い→ポンプで上げる／高い→停止して▼', '• Level line OPEN: low -> run the pump; high -> stop it and press ▼.');
+    document.getElementById('help-2').textContent = t('・出口を閉→液面調整「開」:低→上げ・2/3〜3/4で閉/出口開', '• Shut outlet, OPEN level line: low -> raise; 2/3–3/4 shut/reopen');
     document.getElementById('help-3').textContent = t('・PCではSpaceキーでもポンプの運転／停止を切り替えられます', '• On desktop, press Spacebar to toggle the pump.');
     fitSvgTexts();
   }
@@ -1827,8 +1830,9 @@
     }
   }, 120);
 
-  // 洗浄のあと（STEP3・液面調整コース）：ポンプを回すと、液面調整を開けたチャンバに生食が入って液面が上がる。
-  // V先端が開いていれば廃液受けへ流れる（透析液側プライミングと一緒に回してもよい）
+  // 洗浄のあと（STEP3・液面調整コース）：実機と同じく、そのチャンバの「出口」を閉じたまま液面調整ラインを開けてポンプを回すと、
+  // 行き場を失った生食がチャンバにたまって液面が上がる（出口を開けたままだと素通りするだけで液面は作れない）。
+  // A：Aチャン出口を閉じて作る／V：Aチャン出口は開けたうえでV先端（V側の出口）を閉じて作る
   function postFlushTick() {
     if (!manualPumpRunning || !clamps.fluid || clamps.a || readyForShunt) return;
     if (primingCompleted) {   // プライミング完了後：V先端から流れ出していれば、そのぶん減る
@@ -1836,8 +1840,8 @@
       return;
     }
     let rising = false;
-    if (clamps.apress && levelA < 100) { levelA = Math.min(100, levelA + 3); rising = true; if (levelA >= 72 && levelA <= 78) playTone(880, 'sine', 0.05); }
-    if (clamps.vpress && clamps.aout && levelV < 100) { levelV = Math.min(100, levelV + 3); rising = true; if (levelV >= 72 && levelV <= 78) playTone(880, 'sine', 0.05); }
+    if (clamps.apress && !clamps.aout && levelA < 100) { levelA = Math.min(100, levelA + 3); rising = true; if (levelA >= 72 && levelA <= 78) playTone(880, 'sine', 0.05); }
+    if (clamps.vpress && clamps.aout && !clamps.v && levelV < 100) { levelV = Math.min(100, levelV + 3); rising = true; if (levelV >= 72 && levelV <= 78) playTone(880, 'sine', 0.05); }
     if (rising || (clamps.aout && clamps.v)) { lastFlowStep = Date.now(); startFlowSound(); useSaline(7); }
     if (rising) { updateChamberVisuals(); updateUI(); }
   }
@@ -1858,8 +1862,8 @@
       ? t('<p>洗浄用の生食を<strong>1,000mL</strong>流し切ったので、ポンプを止めて、<strong>充填用の新しい生食バッグ</strong>に交換しました（ガイドライン：洗浄には生食液1L以上）。</p>',
           '<p><strong>1,000 mL</strong> of flushing saline has run through, so the pump was stopped and a <strong>new saline bag for filling</strong> was hung (guideline: at least 1 L of saline for flushing).</p>')
       : t('<p>置換液を<strong>1,000mL</strong>流して洗浄したので、ポンプを止めました。</p>', '<p><strong>1,000 mL</strong> of substitution fluid has been flushed through, so the pump was stopped.</p>')) + tf(
-      '<p>回路全体（A側 → ダイアライザ → V側）に生食を流して、洗浄とエア抜きができました。</p><ul><li>次に<strong>A・Vチャンバの液面を2/3〜3/4に整えます</strong>。「液面調整」クランプを「開」にして、<strong>低いときはポンプを回して上げ</strong>（2/3〜3/4でポンプ「停止」）、<strong>高いときはポンプを止めて「▼ 液面下げ」</strong>。合ったら「閉」。</li><li>そのあとダイアライザを<strong>正位（赤上）</strong>に戻して、「▶ 透析液側プライミング」へ進みます。</li></ul>',
-      '<p>Saline has flowed through the whole circuit (A-line → dialyzer → V-line): flushing and de-airing are done.</p><ul><li>Next <strong>set both chamber levels to 2/3–3/4</strong>. OPEN the level-line clamp: <strong>if low, run the pump to raise it</strong> (stop the pump at 2/3–3/4); <strong>if high, stop the pump and use "▼ Lower"</strong>. Then SHUT it.</li><li>Then turn the dialyzer <strong>upright (Red up)</strong> and go on to "▶ Prime Dialysate".</li></ul>'));
+      '<p>回路全体（A側 → ダイアライザ → V側）に生食を流して、洗浄とエア抜きができました。</p><ul><li>次に<strong>A・Vチャンバの液面を2/3〜3/4に整えます</strong>。まず<strong>Aチャン出口を「閉」</strong>にしてから<strong>A液面調整を「開」</strong>にすると、低いときはポンプを回して上げられます（2/3〜3/4でポンプ「停止」→A液面調整を「閉」→Aチャン出口を「開」に戻す。高いときはポンプを止めて「▼ 液面下げ」）。続けて<strong>Aチャン出口は「開」のままV先端を「閉」</strong>にしてV側も同様に整え、終わったらV先端を「開」に戻します。</li><li>そのあとダイアライザを<strong>正位（赤上）</strong>に戻して、「▶ 透析液側プライミング」へ進みます。</li></ul>',
+      '<p>Saline has flowed through the whole circuit (A-line → dialyzer → V-line): flushing and de-airing are done.</p><ul><li>Next <strong>set both chamber levels to 2/3–3/4</strong>. First <strong>shut A-Outlet</strong>, then <strong>open A-Level</strong> — running the pump now raises the A level (stop at 2/3–3/4, shut A-Level, then reopen A-Outlet; if high instead, stop the pump and use "▼ Lower"). Then, <strong>with A-Outlet open, shut V-Tip</strong> and set the V-side the same way, reopening V-Tip once it is done.</li><li>Then turn the dialyzer <strong>upright (Red up)</strong> and go on to "▶ Prime Dialysate".</li></ul>'));
   }
 
   function updateSalineBag() {
@@ -2417,8 +2421,8 @@
     if (document.getElementById('result-modal').style.display === 'flex') return;
     if (courseType === 'level') {
       showBubble(document.getElementById('lcd-level-disp'),
-        t('<strong>液面調整コースです。</strong><br>低ければ液面調整ラインを開けてポンプで上げ、高ければポンプを止めて▼で下げて、A・Vとも2/3〜3/4にします。迷ったら「💡 レクチャー」で次の一手を案内します。',
-          '<strong>Level-setting course.</strong><br>If low, open the level line and raise it with the pump; if high, stop the pump and lower it with ▼. Get both A and V to 2/3–3/4. Stuck? "💡 Lecture" shows the next step.'), 7000);
+        t('<strong>液面調整コースです。</strong><br>各チャンバは「出口」を閉じてから液面調整ラインを開け、低ければポンプで上げ、高ければポンプを止めて▼で下げて、A・Vとも2/3〜3/4にします（V側はAチャン出口を開けてからV先端を閉じます）。迷ったら「💡 レクチャー」で次の一手を案内します。',
+          '<strong>Level-setting course.</strong><br>For each chamber, shut its outlet first, then open its level line: if low, raise it with the pump; if high, stop the pump and lower it with ▼. Get both A and V to 2/3–3/4 (for V, reopen A-Outlet first, then shut V-Tip). Stuck? "💡 Lecture" shows the next step.'), 7000);
       return;
     }
     if (allPartsPlaced() && connections.length === 0) { bubbleStartWiring(); return; }
