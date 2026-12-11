@@ -675,7 +675,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-11b';
+  const APP_VERSION = '2026-12-11c';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -1704,7 +1704,22 @@
         return;
       }
       // クランプの組み合わせはここでは縛らない：出口を閉じて液面を作る・出口を開けて先へ送る、どちらも正しい操作なので
-      // ポンプはどの組み合わせでも回せるようにし、進み方はこのあとのtick側のロジックに任せる
+      // ポンプはどの組み合わせでも回せるようにする。ただし、あるチャンバの出口・液面調整の両方が「閉」のままでは
+      // 生食の逃げ場が無く、ポンプを回すと回路内の圧が上がってしまうので、その組み合わせでの運転開始だけは止める
+      if (!clamps.apress && !clamps.aout) {
+        playTone(220, 'sawtooth', 0.2);
+        showBubble(document.getElementById('clamp-apress-bg'),
+          t('<strong>A液面調整・Aチャン出口がどちらも「閉」です。</strong><br>このまま回すと生食の逃げ場がなく、回路内の圧が上がります。どちらかを「開」にしてからポンプを回します。',
+            '<strong>Both A-Level and A-Outlet are SHUT.</strong><br>Running the pump like this leaves saline nowhere to go, and pressure would build in the circuit. OPEN one of them before running the pump.'));
+        return;
+      }
+      if (!clamps.vpress && !clamps.v) {
+        playTone(220, 'sawtooth', 0.2);
+        showBubble(document.getElementById('clamp-vpress-bg'),
+          t('<strong>V液面調整・V先端がどちらも「閉」です。</strong><br>このまま回すと生食の逃げ場がなく、回路内の圧が上がります。どちらかを「開」にしてからポンプを回します。',
+            '<strong>Both V-Level and V-Tip are SHUT.</strong><br>Running the pump like this leaves saline nowhere to go, and pressure would build in the circuit. OPEN one of them before running the pump.'));
+        return;
+      }
     }
     manualPumpRunning = !manualPumpRunning;
     if (!manualPumpRunning) runNeed = null;
@@ -2417,6 +2432,28 @@
         t(`<strong>先にポンプを「停止」してから「${isA ? 'A' : 'V'}液面調整」を閉じます。</strong><br>手順は「2/3〜3/4でポンプ停止 → ${isA ? 'A' : 'V'}液面調整を閉」です。回したまま閉じると、チャンバ内の圧が上がります。`,
           `<strong>STOP the pump first, then shut the ${isA ? 'A' : 'V'}-Level clamp.</strong><br>Order: stop the pump at 2/3–3/4, then shut ${isA ? 'A' : 'V'}-Level. Shutting it while running builds up chamber pressure.`));
       return;
+    }
+    // 血液側の洗浄（STEP2）中：出口・液面調整のどちらも「閉」のまま回し続けると、生食の逃げ場がなく回路内の圧が上がる。
+    // ・液面調整（apress/vpress）を閉じるのは、STEP3と同じく必ずポンプを止めてから（出口が開いているかどうかに関わらず）
+    // ・出口（aout/v）を閉じる操作は、相方の液面調整がすでに「閉」で、両方閉まってしまう組み合わせのときだけ止める
+    if (manualPumpRunning && aTipPrimed && !bloodPrimed && clamps[key]) {
+      if (key === 'apress' || key === 'vpress') {
+        const isA = key === 'apress';
+        playTone(220, 'sawtooth', 0.2);
+        showBubble(document.getElementById(`clamp-${key}-bg`),
+          t(`<strong>先にポンプを「停止」してから「${isA ? 'A' : 'V'}液面調整」を閉じます。</strong><br>手順は「2/3〜3/4でポンプ停止 → ${isA ? 'A' : 'V'}液面調整を閉 → ${isA ? 'Aチャン出口' : 'V先端'}を開」です。回したまま閉じると、チャンバ内の圧が上がります。`,
+            `<strong>STOP the pump first, then shut the ${isA ? 'A' : 'V'}-Level clamp.</strong><br>Order: stop the pump at 2/3–3/4, shut ${isA ? 'A' : 'V'}-Level, then open the ${isA ? 'A-Outlet' : 'V-Tip'}. Shutting it while running builds up chamber pressure.`));
+        return;
+      }
+      const partner = key === 'aout' ? 'apress' : (key === 'v' ? 'vpress' : null);
+      if (partner && !clamps[partner]) {
+        const isA = key === 'aout';
+        playTone(220, 'sawtooth', 0.2);
+        showBubble(document.getElementById(`clamp-${key}-bg`),
+          t(`<strong>${isA ? 'A液面調整・Aチャン出口' : 'V液面調整・V先端'}がどちらも「閉」になります。</strong><br>生食の逃げ場がなくなり、回路内の圧が上がります。先にポンプを「停止」するか、もう片方を「開」にしてください。`,
+            `<strong>Both ${isA ? 'A-Level and A-Outlet' : 'V-Level and V-Tip'} would be SHUT.</strong><br>Saline would have nowhere to go, and pressure would build in the circuit. STOP the pump first, or keep the other one OPEN.`));
+        return;
+      }
     }
     clamps[key] = !clamps[key];
     updateClampUI();
