@@ -494,8 +494,8 @@
         <text id="note-t2" x="7" y="23" fill="#fbbf24" font-size="7.3" font-weight="bold">・日本透析医学会 指導マニュアル[第6版]</text>
         <text id="note-1" x="7" y="36" fill="#38bdf8" font-size="7.5">① 回路を組み全クランプ閉→生食接続</text>
         <text id="note-2" x="7" y="48" fill="#38bdf8" font-size="7.5">② 補液・A先端:開→落差で先端充填→閉</text>
-        <text id="note-3" x="7" y="60" fill="#38bdf8" font-size="7.5">③ 青上・A出口/V先端:開・液面調整:閉</text>
-        <text id="note-4" x="7" y="72" fill="#38bdf8" font-size="7.5">   →ポンプ運転で回路全体を洗浄</text>
+        <text id="note-3" x="7" y="60" fill="#38bdf8" font-size="7.5">③ 青上・出口閉→液面調整開→ポンプ</text>
+        <text id="note-4" x="7" y="72" fill="#38bdf8" font-size="7.5">   液面できたら出口開→先へ(V同様)</text>
         <text id="note-5" x="7" y="84" fill="#38bdf8" font-size="7.5">④ 出口閉→液面調整:開→ポンプで上げ</text>
         <text id="note-6" x="7" y="96" fill="#34d399" font-size="7.5">   2/3〜3/4で閉→出口開(V同様)</text>
         <text id="note-7" x="7" y="108" fill="#34d399" font-size="7.5">⑤ 正位(赤上)→透析液側を向流充填</text>
@@ -675,7 +675,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-11a';
+  const APP_VERSION = '2026-12-11b';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -1295,7 +1295,8 @@
       };
     }
 
-    // STEP2：回路全体の洗浄（ダイアライザ逆さ・Aチャン出口とV先端を開・液面調整は閉 → ポンプ運転）
+    // STEP2：Aチャン出口を閉じたままA液面調整を開けてAチャンバの液面を作る→出口を開けて先へ送る→
+    //        同様にV先端を閉じてV液面調整を開けてVチャンバの液面を作る→V先端を開けて廃液受けへ流し、1,000mLになるまで洗浄する
     if (clamps.a) {
       return {
         svgEl: document.getElementById('clamp-a-bg'), pad: 12,
@@ -1310,22 +1311,62 @@
                '💡 Lecture: Next, flush the whole circuit. Press "⇅" to invert the dialyzer (Blue up) so air leaves from the top.')
       };
     }
-    const flushFix = lectureClampFix([['aout', true], ['v', true], ['apress', false], ['vpress', false]], '洗浄の前に', 'Before flushing, ');
-    if (flushFix) return flushFix;
-    if (!manualPumpRunning) {
-      return {
-        svgEl: document.getElementById('manual-pump-bg'), pad: 14,
-        msg: tf('💡 レクチャー: 「ポンプ: 停止中」をタップ（またはSpaceキー）して運転し、回路全体に生食を流して洗浄します',
-                '💡 Lecture: Tap "Pump: STOPPED" (or Spacebar) to run it and flush saline through the whole circuit.')
-      };
+    if (!clamps.fluid) return lectureClampHint('fluid', true, '送液するため', 'To send saline, ');
+
+    const pumpHint = (msgJa, msgEn) => ({ svgEl: document.getElementById('manual-pump-bg'), pad: 14, msg: t(`💡 レクチャー: ${msgJa}`, `💡 Lecture: ${msgEn}`) });
+
+    if (fillPO < 1) {
+      if (!manualPumpRunning) return pumpHint('「ポンプ: 停止中」をタップ（またはSpaceキー）して運転し、まずY字〜Aチャンバまで生食を送ります', 'Tap "Pump: STOPPED" (or Spacebar) to run it and send saline from the Y-port to the A-Chamber first.');
+      return pumpHint('生食がY字〜Aチャンバへ進んでいます。そのまま回してください', 'Saline is advancing from the Y-port to the A-Chamber. Keep running.');
     }
-    return {
-      msg: fillVO < 1
-        ? tf('💡 レクチャー: 生食が回路を進んでいます（Y字→ポンプ→Aチャンバ→ダイアライザ→Vチャンバ→V先端）。そのまま回してください',
-             '💡 Lecture: Saline is advancing through the circuit (Y-port → pump → A-chamber → dialyzer → V-chamber → V-tip). Keep running.')
-        : tf(`💡 レクチャー: 洗浄中です（${flushText()}）。1,000mLになるまでそのまま回してください`,
-             `💡 Lecture: Flushing (${flushText()}). Keep running until 1,000 mL.`)
-    };
+
+    // Aチャンバの液面づくり（出口「閉」のまま液面調整「開」で作る）
+    if (levelA < 65 || levelA > 78 || clamps.apress) {
+      if (clamps.aout) return lectureClampHint('aout', false, 'Aチャンバに生食をためるため', 'To let saline collect in the A-Chamber, ');
+      if (!clamps.apress) return lectureClampHint('apress', true, 'Aチャンバの液面を上げるため', 'To raise the A-Chamber level, ');
+      if (levelA < 65) {
+        if (!manualPumpRunning) return pumpHint(`Aチャンバの液面が低いです（${Math.round(levelA)}%）。液面調整を開けたまま「ポンプ: 停止中」をタップ（またはSpaceキー）して運転すると、液面が上がります`,
+                                                  `A-Chamber level is low (${Math.round(levelA)}%). With the level line open, tap "Pump: STOPPED" (or Spacebar) to run it and raise the level.`);
+        return { svgEl: document.getElementById('achamber-liquid'), pad: 22,
+                 msg: t(`💡 レクチャー: Aチャンバの液面が上がっています（${Math.round(levelA)}%）。2/3〜3/4（65〜78%）になったらポンプを「停止中」にしてください`,
+                        `💡 Lecture: A-Chamber level rising (${Math.round(levelA)}%). STOP the pump at 2/3–3/4 (65–78%).`) };
+      }
+      if (manualPumpRunning) return pumpHint(`Aチャンバの液面が高すぎます（${Math.round(levelA)}%）。まずポンプを「停止中」にしてください`, `A-Chamber level too high (${Math.round(levelA)}%). STOP the pump first.`);
+      return { svgEl: document.getElementById('level-down-bg'), pad: 12,
+        msg: (() => { updateLevelButtons(); const label = document.getElementById('level-down-txt').textContent;
+          return t(`💡 レクチャー: Aチャンバの液面が高いです（${Math.round(levelA)}%）。「${label}」をタップして2/3〜3/4（65〜78%）に合わせてください`,
+                   `💡 Lecture: A-Chamber level is too high (${Math.round(levelA)}%). Tap "${label}" to bring it to 2/3–3/4 (65–78%).`); })() };
+    }
+    // Aの液面OK・A液面調整も閉 → 先（ダイアライザ・V側）へ送る
+    if (!clamps.aout) return lectureClampHint('aout', true, '先（ダイアライザ・V側）へ送るため', 'To send saline on to the dialyzer and V-side, ');
+    if (fillDV < 1) {
+      if (!manualPumpRunning) return pumpHint('「ポンプ: 停止中」をタップ（またはSpaceキー）して運転し、ダイアライザ〜Vチャンバへ生食を送ります', 'Tap "Pump: STOPPED" (or Spacebar) to run it and send saline on to the dialyzer and V-Chamber.');
+      return pumpHint('生食がダイアライザ〜Vチャンバへ進んでいます。そのまま回してください', 'Saline is advancing through the dialyzer to the V-Chamber. Keep running.');
+    }
+
+    // Vチャンバの液面づくり（V先端「閉」のままV液面調整「開」で作る）
+    if (levelV < 65 || levelV > 78 || clamps.vpress) {
+      if (clamps.v) return lectureClampHint('v', false, 'Vチャンバに生食をためるため', 'To let saline collect in the V-Chamber, ');
+      if (!clamps.vpress) return lectureClampHint('vpress', true, 'Vチャンバの液面を上げるため', 'To raise the V-Chamber level, ');
+      if (levelV < 65) {
+        if (!manualPumpRunning) return pumpHint(`Vチャンバの液面が低いです（${Math.round(levelV)}%）。液面調整を開けたまま「ポンプ: 停止中」をタップ（またはSpaceキー）して運転すると、液面が上がります`,
+                                                  `V-Chamber level is low (${Math.round(levelV)}%). With the level line open, tap "Pump: STOPPED" (or Spacebar) to run it and raise the level.`);
+        return { svgEl: document.getElementById('vchamber-liquid'), pad: 22,
+                 msg: t(`💡 レクチャー: Vチャンバの液面が上がっています（${Math.round(levelV)}%）。2/3〜3/4（65〜78%）になったらポンプを「停止中」にしてください`,
+                        `💡 Lecture: V-Chamber level rising (${Math.round(levelV)}%). STOP the pump at 2/3–3/4 (65–78%).`) };
+      }
+      if (manualPumpRunning) return pumpHint(`Vチャンバの液面が高すぎます（${Math.round(levelV)}%）。まずポンプを「停止中」にしてください`, `V-Chamber level too high (${Math.round(levelV)}%). STOP the pump first.`);
+      return { svgEl: document.getElementById('level-down-bg'), pad: 12,
+        msg: (() => { updateLevelButtons(); const label = document.getElementById('level-down-txt').textContent;
+          return t(`💡 レクチャー: Vチャンバの液面が高いです（${Math.round(levelV)}%）。「${label}」をタップして2/3〜3/4（65〜78%）に合わせてください`,
+                   `💡 Lecture: V-Chamber level is too high (${Math.round(levelV)}%). Tap "${label}" to bring it to 2/3–3/4 (65–78%).`); })() };
+    }
+    // Vの液面OK・V液面調整も閉 → 廃液受けへ流す
+    if (!clamps.v) return lectureClampHint('v', true, '廃液受けへ流すため', 'To drain to the waste collector, ');
+    if (!manualPumpRunning) {
+      return pumpHint('あとは「ポンプ: 停止中」をタップ（またはSpaceキー）して運転し、1,000mLになるまで洗浄します', 'Tap "Pump: STOPPED" (or Spacebar) to run it and flush until 1,000 mL.');
+    }
+    return pumpHint(`洗浄中です（${flushText()}）。1,000mLになるまでそのまま回してください`, `Flushing (${flushText()}). Keep running until 1,000 mL.`);
   }
 
   function renderLectureHighlight() {
@@ -1409,7 +1450,7 @@
       set('status-msg', tf('STEP3: A：Aチャン出口を「閉」→A液面調整「開」→低いときはポンプ運転で上げて2/3〜3/4で停止→A液面調整「閉」→Aチャン出口「開」に戻す。V：Aチャン出口「開」のままV先端を「閉」→V液面調整「開」→同様に上げて2/3〜3/4で「閉」→V先端「開」。整ったらダイアライザを正位（赤上）に戻して「▶ 透析液側プライミング」！',
                           'STEP 3: A: shut A-Outlet -> open A-Level -> if low, run the pump to raise, stop at 2/3–3/4 -> shut A-Level -> reopen A-Outlet. V: with A-Outlet open, shut V-Tip -> open V-Level -> raise the same way, shut at 2/3–3/4 -> reopen V-Tip. Then turn the dialyzer upright (Red up) and "▶ Prime Dialysate"!'));
     } else if (aTipPrimed) {
-      lcd = [t('STEP 2: 血液側の洗浄', 'STEP 2: Blood-Side Flush'), t('青上・ポンプ運転で回路全体へ', 'Blue up, run pump through circuit'), t(`洗浄 ${flushText()}`, `Flush ${flushText()}`)];
+      lcd = [t('STEP 2: 血液側の洗浄', 'STEP 2: Blood-Side Flush'), t('出口閉→液面調整開で液面作り', 'Shut outlet, open level: build it'), t(`洗浄 ${flushText()}`, `Flush ${flushText()}`)];
     } else {
       lcd = [t('STEP 1: 回路組み・先端充填', 'STEP 1: Setup & Tip Fill'), tf('組む→全部「閉」→生食接続', 'Assemble -> shut all -> saline'), t('補液・A先端を開けて落差で充填', 'Open fluid & A-tip: gravity fill')];
     }
@@ -1514,8 +1555,8 @@
     document.getElementById('note-t2').textContent = t('・日本透析医学会 指導マニュアル[第6版]', ' & JSDT Training Manual (6th Ed.)');
     document.getElementById('note-1').textContent = tf('① 回路を組み全クランプ閉→生食接続', '1. Assemble, shut all, connect saline');
     document.getElementById('note-2').textContent = t('② 補液・A先端:開→落差で先端充填→閉', '2. Open fluid & A-Tip: gravity fill, shut');
-    document.getElementById('note-3').textContent = t('③ 青上・A出口/V先端:開・液面調整:閉', '3. Blue up, A-Out/V-Tip open, levels shut');
-    document.getElementById('note-4').textContent = t('   →ポンプ運転で回路全体を洗浄', '   -> Run pump to flush the circuit');
+    document.getElementById('note-3').textContent = t('③ 青上・出口閉→液面調整開→ポンプ', '3. Blue up, shut outlet, open level, pump');
+    document.getElementById('note-4').textContent = t('   液面できたら出口開→先へ(V同様)', '   level set -> open outlet (V too)');
     document.getElementById('note-5').textContent = t('④ 出口閉→液面調整:開→ポンプで上げ', '4. Shut outlet, open level: raise');
     document.getElementById('note-6').textContent = t('   2/3〜3/4で閉→出口開(V同様)', '   at 2/3–3/4 shut, reopen (V too)');
     document.getElementById('note-7').textContent = t('⑤ 正位(赤上)→透析液側を向流充填', '5. Red up -> prime dialysate side');
@@ -1662,7 +1703,8 @@
             '<strong>Flush with the dialyzer inverted (Blue up).</strong><br>That way air leaves through the top (V-side) outlet. Press "⇅".'));
         return;
       }
-      if (bubbleWrongLevelClamp()) return;   // 洗浄に合わないクランプがあれば、回さずにそのクランプを指す
+      // クランプの組み合わせはここでは縛らない：出口を閉じて液面を作る・出口を開けて先へ送る、どちらも正しい操作なので
+      // ポンプはどの組み合わせでも回せるようにし、進み方はこのあとのtick側のロジックに任せる
     }
     manualPumpRunning = !manualPumpRunning;
     if (!manualPumpRunning) runNeed = null;
@@ -1788,36 +1830,48 @@
       isConnected('vchamber_out', 'tip_v') &&
       partsConfig.vchamber.snapped && partsConfig.dialyzer.snapped;
 
-    // 血液側の洗浄：ポンプで送った分だけ、上流から順に満ちていく（Y字→ポンプ→Aチャンバ→ダイアライザ→Vチャンバ→V先端）
-    // 洗浄の条件：ダイアライザ逆さ（青上）・Aチャン出口とV先端「開」・液面調整「閉」。満ちきったら、洗浄メーターが100%まで進む
+    // 血液側の洗浄：ポンプで送った分だけ、上流から順に満ちていく（Y字→ポンプ→Aチャンバ→ダイアライザ→Vチャンバ→V先端）。
+    // 液面は、実機と同じく「そのチャンバの出口を閉じたまま液面調整を開けて」作る（出口を開けたままだと素通りして液面は作れない）。
+    //   A：Aチャン出口「閉」+A液面調整「開」で作る→A液面調整「閉」+Aチャン出口「開」で先（ダイアライザ・V側）へ進む
+    //   V：（Aチャン出口「開」のまま）V先端「閉」+V液面調整「開」で作る→V液面調整「閉」+V先端「開」で廃液受けへ流す
+    // 洗浄メーター（1,000mL）は、両方の出口が開いて廃液受けへ流れ続けている間に進む
     const pumpMoving = manualPumpRunning && aPathReady && clamps.fluid && !clamps.a;
-    const flushing = pumpMoving && vPathReady && clamps.aout && clamps.v && !clamps.apress && !clamps.vpress && dialyzerInverted;
+    const beyondAChamber = pumpMoving && vPathReady && dialyzerInverted;   // ここから先はダイアライザ逆さ＆全結線が前提
+    let fullyFlushing = false;
     if (pumpMoving && fillYP < 1) {
       fillYP = Math.min(1, fillYP + 0.25);    // まずY字〜ポンプ入口が満ちる
       flow.up = true; changed = true;
     } else if (pumpMoving && fillPO < 1) {
       fillPO = Math.min(1, fillPO + 0.12);    // 約1秒でAチャンバに届く
       flow.up = true; changed = true;
-    } else if (flushing) {
-      if (fillAO < 1) fillAO = Math.min(1, fillAO + 0.2);
-      else if (fillDia < 1) fillDia = Math.min(1, fillDia + 0.2);
-      else if (fillDV < 1) fillDV = Math.min(1, fillDV + 0.2);
-      else if (fillVO < 1) { fillVO = Math.min(1, fillVO + 0.25); flow.vout = true; }
-      else flow.vout = true;   // 満ちきったら、洗浄量が1,000mLになるまで流し続ける
-      flow.up = flow.down = true; changed = true;
-      // 生食が通り抜けるあいだに、チャンバにも液がたまる（ちょうどよい高さにはならないので、洗浄後に整える）
-      if (fillPO >= 1 && levelA < flushLevelA) levelA = Math.min(flushLevelA, levelA + 4);
-      if (fillDV >= 1 && levelV < flushLevelV) levelV = Math.min(flushLevelV, levelV + 4);
+    } else if (beyondAChamber && clamps.apress && !clamps.aout && levelA < 100) {
+      // Aチャン出口「閉」のまま、A液面調整「開」でAチャンバの液面を作る
+      levelA = Math.min(100, levelA + 3); flow.up = true; changed = true;
+      if (levelA >= 72 && levelA <= 78) playTone(880, 'sine', 0.05);
+    } else if (beyondAChamber && clamps.aout && fillAO < 1) {
+      fillAO = Math.min(1, fillAO + 0.2); flow.up = flow.down = true; changed = true;
+    } else if (beyondAChamber && clamps.aout && fillDia < 1) {
+      fillDia = Math.min(1, fillDia + 0.2); flow.up = flow.down = true; changed = true;
+    } else if (beyondAChamber && clamps.aout && fillDV < 1) {
+      fillDV = Math.min(1, fillDV + 0.2); flow.up = flow.down = true; changed = true;
+    } else if (beyondAChamber && clamps.aout && clamps.vpress && !clamps.v && levelV < 100) {
+      // Aチャン出口「開」のまま、V先端「閉」・V液面調整「開」でVチャンバの液面を作る
+      levelV = Math.min(100, levelV + 3); flow.up = flow.down = true; changed = true;
+      if (levelV >= 72 && levelV <= 78) playTone(880, 'sine', 0.05);
+    } else if (beyondAChamber && clamps.aout && clamps.v) {
+      // 両方の出口が開いたら、廃液受けへ流れ続ける（洗浄量に算入）
+      if (fillVO < 1) fillVO = Math.min(1, fillVO + 0.25);
+      flow.up = flow.down = flow.vout = true; changed = true; fullyFlushing = true;
     }
     if (flow.up) { lastFlowStep = Date.now(); startFlowSound(); salineUse = Math.max(salineUse, 7); }   // ポンプで送ると速く減る
-    if (flushing && fillVO >= 1) salineUse = Math.max(salineUse, 14);   // 回路全体を流しているときは洗浄の流量
+    if (fullyFlushing && fillVO >= 1) salineUse = Math.max(salineUse, 14);   // 回路全体を流しているときは洗浄の流量
     // 想定外のつなぎ方でも、画面で先端から流れ出しているなら生食は減る（落差はゆっくり、ポンプは速く）
     if (!salineUse && clamps.fluid && (currentMode !== 'saline' || partsConfig.saline.snapped)) {
       const fs = computeLiveFlowState();
       if (fs.leakingA || fs.leakingV) { salineUse = manualPumpRunning ? 7 : 3; lastFlowStep = Date.now(); startFlowSound(); }
     }
     // 洗浄量に数えるのは、ポンプで回路へ送った分だけ（A先端から落差で捨てた分・想定外の漏れは数えない）
-    const flushUse = flow.up ? ((flushing && fillVO >= 1) ? 14 : 7) : 0;
+    const flushUse = flow.up ? ((fullyFlushing && fillVO >= 1) ? 14 : 7) : 0;
     if (salineUse) useSaline(salineUse, flushUse);
     if (!bloodPrimed && fillVO >= 1 && primeUsedML >= FLUSH_ML) { finishBloodFlush(); return; }
     const key = `${flow.tip}${flow.up}${flow.down}${flow.vout}`;
@@ -1852,7 +1906,7 @@
     manualPumpRunning = false; updatePumpButtonVisual(); applyStaticTranslations();   // 洗浄用の液を流し切ったので、いったん止める
     const swapped = currentMode === 'saline';
     if (swapped) { salineML = SALINE_BAG_ML; updateSalineBag(); }   // 洗浄用の生食を流し切った → 充填用の新しいバッグへ
-    levelA = flushLevelA; levelV = flushLevelV;
+    // 液面は洗浄の途中で実際に作った分がそのまま残る（ランダムな値で上書きしない）。未調整ならここから先（STEP3）で整える
     fillYP = fillPO = fillAO = fillDia = fillDV = fillVO = 1; srcFilled = true;
     document.getElementById('dialyzer-liquid').setAttribute('opacity', '0.45');
     playTone(784, 'sine', 0.14);
@@ -2319,53 +2373,39 @@
     return { flowDirections, leakingA, leakingV, isPumpSpinning: isAnimating || manualPumpRunning, leakKey, leakTitle, leakHtml, leakReason };
   }
 
-  // 血液側の洗浄（STEP2）のときのクランプの正しい向き。回路がつながっていなければ null
-  const FLUSH_REQ = [['fluid', true], ['a', false], ['aout', true], ['v', true], ['apress', false], ['vpress', false]];
-  function levelCourseReq() {
+  // 血液側の洗浄（STEP2）の前提条件（回路の結線）がそろっているか。回路がつながっていなければ null
+  function flushPrereqReady() {
     if (bloodPrimed || dialysisStarted || !aTipPrimed) return null;
     const isConnected = (a, b) => connections.some(c => (c.from === a && c.to === b) || (c.from === b && c.to === a));
     const srcPort = currentMode === 'saline' ? 'saline_out' : 'online_sub_out';
-    const ready = [[srcPort, 'a_line_y_port'], ['tip_a', 'pump_from_a'], ['pump_to_achamber', 'achamber_in'], ['achamber_out', 'dia_arterial'],
+    return [[srcPort, 'a_line_y_port'], ['tip_a', 'pump_from_a'], ['pump_to_achamber', 'achamber_in'], ['achamber_out', 'dia_arterial'],
       ['dia_venous', 'vchamber_in'], ['vchamber_out', 'tip_v'], ['vchamber_press', 'console_vpress']].every(([a, b]) => isConnected(a, b));
-    return ready ? { req: FLUSH_REQ } : null;
-  }
-  // 合っていないクランプを指して、吹き出しで知らせる（合っていれば false）
-  function bubbleWrongLevelClamp(onlyKey) {
-    const lc = levelCourseReq();
-    if (!lc) return false;
-    const wrong = lc.req.find(([k, open]) => clamps[k] !== open && (!onlyKey || k === onlyKey));
-    if (!wrong) return false;
-    const [k, open] = wrong;
-    const why = {
-      fluid: tf('開けないと、送る生食が流れてきません。', 'Otherwise no saline can be sent.'),
-      a: t('開いていると、先端から空気を引き込みます。', 'Open, it would draw air in through the tip.'),
-      aout: t('閉じたままでは、ダイアライザ・V側へ流れません。', 'Shut, nothing can flow on to the dialyzer and V-line.'),
-      v: t('閉じたままでは、洗った液を廃液受けへ流せません。', 'Shut, the flushing fluid cannot drain to the V-Tip.'),
-      apress: t('洗浄中は液面調整ラインを閉じておきます（開けたままだと、そこへ液が流れ込みます）。', 'Keep the level line shut while flushing (open, fluid would run into it).'),
-      vpress: t('洗浄中は液面調整ラインを閉じておきます（開けたままだと、そこへ液が流れ込みます）。', 'Keep the level line shut while flushing (open, fluid would run into it).')
-    }[k];
-    playTone(220, 'sawtooth', 0.2);
-    showBubble(document.getElementById(`clamp-${k}-bg`),
-      t(`<strong>洗浄するときは「${clampLabel(k)[0]}」を「${open ? '開' : '閉'}」にします。</strong><br>${why}`,
-        `<strong>To flush, ${open ? 'OPEN' : 'SHUT'} the ${clampLabel(k)[1]} clamp.</strong><br>${why}`));
-    return true;
   }
 
-  // 洗浄中の状態表示：条件がそろっていなければ何が足りないかを一覧で、そろっていれば進み具合を出す
+  // 洗浄中の状態表示：出口を閉じて液面を作っている最中は、それ自体が正しい進み方なので「条件不足」として指摘しない。
+  // 回路の結線やダイアライザの向きが整っていないときだけ知らせ、整っていれば進み具合を出す
   function getLevelDiagnosis() {
-    const lc = levelCourseReq();
-    if (!lc) return null;
-    const okClamps = lc.req.every(([k, open]) => clamps[k] === open);
-    if (okClamps && dialyzerInverted) {
-      if (!manualPumpRunning) return null;
+    if (!flushPrereqReady()) return null;
+    if (!dialyzerInverted) {
+      return t('💡 洗浄の前に、ダイアライザの「⇅」を押して逆さ（青上）にしてください', '💡 Before flushing, press "⇅" to invert the dialyzer (Blue up).');
+    }
+    if (!manualPumpRunning) return null;
+    if (fillPO < 1) {
+      return tf('💧 生食がY字〜Aチャンバへ進んでいます', '💧 Saline is advancing from the Y-port to the A-Chamber.');
+    }
+    if (clamps.apress && !clamps.aout) {
+      return tf(`💧 Aチャンバの液面を作っています（${Math.round(levelA)}%）。2/3〜3/4で「停止」→A液面調整を「閉」→Aチャン出口を「開」`,
+                `💧 Building the A-Chamber level (${Math.round(levelA)}%). STOP at 2/3–3/4 -> shut A-Level -> open A-Outlet.`);
+    }
+    if (clamps.vpress && !clamps.v) {
+      return tf(`💧 Vチャンバの液面を作っています（${Math.round(levelV)}%）。2/3〜3/4で「停止」→V液面調整を「閉」→V先端を「開」`,
+                `💧 Building the V-Chamber level (${Math.round(levelV)}%). STOP at 2/3–3/4 -> shut V-Level -> open V-Tip.`);
+    }
+    if (clamps.aout && clamps.v) {
       return tf(`💧 洗浄中：生食が回路全体を進んでいます（洗浄 ${flushText()}）。1,000mLになるまで回します`,
                 `💧 Flushing: saline is running through the whole circuit (${flushText()}). Keep it running to 1,000 mL.`);
     }
-    const list = lc.req.map(([k, open]) => `${clamps[k] === open ? '✔' : '✖'}${t(clampLabel(k)[0], clampLabel(k)[1])}${open ? t('「開」', ' OPEN') : t('「閉」', ' SHUT')}`);
-    list.unshift(`${dialyzerInverted ? '✔' : '✖'}${t('ダイアライザ逆さ（青上）', 'Dialyzer inverted (Blue up)')}`);
-    const stopNote = manualPumpRunning ? t('（いったんポンプを止めてから直すと安全です）', ' (Stop the pump first, then fix.)') : '';
-    return t(`💡 洗浄の条件：${list.join('　')}　→ ✖を直してから、ポンプを「運転」${stopNote}`,
-             `💡 To flush: ${list.join('  ')} -> fix the ✖ items, then RUN the pump.${stopNote}`);
+    return null;
   }
 
   function toggleClamp(key) {
@@ -2381,7 +2421,6 @@
     clamps[key] = !clamps[key];
     updateClampUI();
     playTone(clamps[key] ? 680 : 420, 'triangle', 0.07);
-    if (manualPumpRunning) bubbleWrongLevelClamp(key);   // 回している途中に、液面作りを止めてしまう向きにしたら知らせる
     renderTubes();
     updateUI(true);
   }
@@ -3418,8 +3457,8 @@
           statusMsg.textContent = !aTipPrimed
             ? tf('STEP1: 接続口（○）から相手の○へドラッグして回路を組む→クランプを全部「閉」→生食をつなぐ→補液とA先端を「開」にして、落差で先端まで満たす→A先端「閉」',
                  'STEP 1: Drag from each port (○) to its partner to assemble the circuit -> SHUT all clamps -> connect the saline -> OPEN fluid & A-Tip and let the tip fill by gravity -> SHUT the A-Tip.')
-            : tf(`STEP2: ダイアライザを逆さ（青上）に→Aチャン出口・V先端「開」、液面調整は「閉」のまま→ポンプ「運転」（Space）で回路全体に生食を流して洗浄（洗浄 ${flushText()}）`,
-                 `STEP 2: Invert the dialyzer (Blue up) -> OPEN A-Outlet & V-Tip, keep level lines SHUT -> RUN the pump (Space) to flush the whole circuit (${flushText()}).`);
+            : tf(`STEP2: ダイアライザを逆さ（青上）に→Aチャン出口を「閉」にしたままA液面調整を「開」にしてポンプ「運転」（Space）→Aチャンバの液面ができたら出口を「開」にして先へ。Vも同様に、V先端を「閉」にしてから作ります（洗浄 ${flushText()}）`,
+                 `STEP 2: Invert the dialyzer (Blue up) -> with A-Outlet SHUT, OPEN A-Level and RUN the pump (Space) -> once the A-Chamber level is set, open the outlet and move on. Do the same for V: shut V-Tip first, then build its level (${flushText()}).`);
         }
       }
     }
