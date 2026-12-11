@@ -675,7 +675,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-11d';
+  const APP_VERSION = '2026-12-11e';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -1845,6 +1845,29 @@
     // 洗浄メーター（1,000mL）は、両方の出口が開いて廃液受けへ流れ続けている間に進む
     const pumpMoving = manualPumpRunning && aPathReady && clamps.fluid && !clamps.a;
     const beyondAChamber = pumpMoving && vPathReady && dialyzerInverted;   // ここから先はダイアライザ逆さ＆全結線が前提
+
+    // クランプの操作タイミングに関わらず、生食がそのチャンバまで届いた時点で出口・液面調整の両方が「閉」のままだと、
+    // 逃げ場がなく回路内の圧が上がってしまう。クリック操作を挟まず素通りでこの状態に至ることもあるので、
+    // 毎tick、現在地点ベースで継続的に見張り、該当したらポンプを自動で止めて知らせる。
+    if (pumpMoving && fillPO >= 1 && !clamps.apress && !clamps.aout) {
+      manualPumpRunning = false; runNeed = null; updatePumpButtonVisual(); applyStaticTranslations();
+      playTone(220, 'sawtooth', 0.2);
+      showBubble(document.getElementById('clamp-apress-bg'),
+        t('<strong>A液面調整・Aチャン出口がどちらも「閉」のため、ポンプを自動で止めました。</strong><br>このまま回すと生食の逃げ場がなく、回路内の圧が上がります。どちらかを「開」にしてから、もう一度ポンプを回してください。',
+          '<strong>Both A-Level and A-Outlet are SHUT, so the pump was stopped automatically.</strong><br>Running it like this leaves saline nowhere to go, and pressure would build in the circuit. OPEN one of them, then run the pump again.'));
+      renderTubes(); updateUI(true);
+      return;
+    }
+    if (beyondAChamber && fillDV >= 1 && !clamps.vpress && !clamps.v) {
+      manualPumpRunning = false; runNeed = null; updatePumpButtonVisual(); applyStaticTranslations();
+      playTone(220, 'sawtooth', 0.2);
+      showBubble(document.getElementById('clamp-vpress-bg'),
+        t('<strong>V液面調整・V先端がどちらも「閉」のため、ポンプを自動で止めました。</strong><br>このまま回すと生食の逃げ場がなく、回路内の圧が上がります。どちらかを「開」にしてから、もう一度ポンプを回してください。',
+          '<strong>Both V-Level and V-Tip are SHUT, so the pump was stopped automatically.</strong><br>Running it like this leaves saline nowhere to go, and pressure would build in the circuit. OPEN one of them, then run the pump again.'));
+      renderTubes(); updateUI(true);
+      return;
+    }
+
     let fullyFlushing = false;
     if (pumpMoving && fillYP < 1) {
       fillYP = Math.min(1, fillYP + 0.25);    // まずY字〜ポンプ入口が満ちる
