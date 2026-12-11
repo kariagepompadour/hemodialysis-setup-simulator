@@ -492,7 +492,7 @@
         <rect x="0" y="0" width="151" height="162" rx="8" fill="#0f172a" stroke="#334155"/>
         <text id="note-t1" x="7" y="13" fill="#fbbf24" font-size="7.3" font-weight="bold">📌 日本透析医会 感染予防GL(六訂版)</text>
         <text id="note-t2" x="7" y="23" fill="#fbbf24" font-size="7.3" font-weight="bold">・日本透析医学会 指導マニュアル[第6版]</text>
-        <text id="note-1" x="7" y="36" fill="#38bdf8" font-size="7.5">① 回路を組み全クランプ閉→生食接続</text>
+        <text id="note-1" x="7" y="36" fill="#38bdf8" font-size="7.5">① 回路を組む（クランプは全部閉）→生食接続</text>
         <text id="note-2" x="7" y="48" fill="#38bdf8" font-size="7.5">② 補液・A先端:開→落差で先端充填→閉</text>
         <text id="note-3" x="7" y="60" fill="#38bdf8" font-size="7.5">③ 青上・出口閉→液面調整開→ポンプ</text>
         <text id="note-4" x="7" y="72" fill="#38bdf8" font-size="7.5">   液面できたら出口開→先へ(V同様)</text>
@@ -675,7 +675,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-06a → 2026-12-06b）
-  const APP_VERSION = '2026-12-11c';
+  const APP_VERSION = '2026-12-11d';
   (function checkForNewerVersion() {
     document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('app-version-label');
@@ -756,7 +756,9 @@
   let flushLevelA = offTargetLevel(), flushLevelV = offTargetLevel();
 
   // 6系統クランプ：補液/生食・A液面調整・A側先端・Aチャン出口・V液面調整・V側先端
-  const clamps = { fluid: true, apress: true, a: true, aout: true, vpress: true, v: true };
+  // ディスポの血液回路キットは、出荷時点で全クランプが「閉」になっているのが一般的。
+  // それに合わせ、回路を組み終えた時点（STEP1）のクランプは全部「閉」からスタートする
+  const clamps = { fluid: false, apress: false, a: false, aout: false, vpress: false, v: false };
 
   const t = (ja, en) => currentLang === 'ja' ? ja : en;
 
@@ -1033,19 +1035,10 @@
       };
     }
 
-    // 回路を組み終えたら密閉（クランプを全部「閉」）してから、最後に生食（置換液）をつなぐ（ガイドライン：装着 → 洗浄充塡）
+    // 回路を組み終えた時点でクランプは全部「閉」（ディスポ回路キットと同じ、出荷時の初期状態）なので、
+    // 密閉するための操作は不要。そのまま最後に生食（置換液）をつなぐ
     const srcPort = currentMode === 'saline' ? 'saline_out' : 'online_sub_out';
     if (!bodyOnly && !isConnected(srcPort, 'a_line_y_port')) {
-      const openClamp = firstOpenClamp();
-      if (openClamp) {
-        const left = CLAMP_ORDER.filter(k => clamps[k]).length;
-        return {
-          svgEl: document.getElementById(`clamp-${openClamp}-bg`),
-          pad: 12,
-          msg: tf(`💡 レクチャー: 回路を組み終えました。生食をつなぐ前に、クランプを全部「閉」にして密閉します（${left > 1 ? `あと${left}個：まず` : '最後に'}「${clampLabel(openClamp)[0]}」をタップ）`,
-                  `💡 Lecture: The circuit is assembled. Before connecting the saline, SHUT all clamps to seal it (${left > 1 ? `${left} left: tap "${clampLabel(openClamp)[1]}" first` : `last one: tap "${clampLabel(openClamp)[1]}"`}).`)
-        };
-      }
       return {
         svgEl: document.querySelector(`.port-visual[data-port="${srcPort}"]`),
         pad: 14,
@@ -1452,7 +1445,7 @@
     } else if (aTipPrimed) {
       lcd = [t('STEP 2: 血液側の洗浄', 'STEP 2: Blood-Side Flush'), t('出口閉→液面調整開で液面作り', 'Shut outlet, open level: build it'), t(`洗浄 ${flushText()}`, `Flush ${flushText()}`)];
     } else {
-      lcd = [t('STEP 1: 回路組み・先端充填', 'STEP 1: Setup & Tip Fill'), tf('組む→全部「閉」→生食接続', 'Assemble -> shut all -> saline'), t('補液・A先端を開けて落差で充填', 'Open fluid & A-tip: gravity fill')];
+      lcd = [t('STEP 1: 回路組み・先端充填', 'STEP 1: Setup & Tip Fill'), tf('回路を組む→生食接続', 'Assemble circuit -> saline'), t('補液・A先端を開けて落差で充填', 'Open fluid & A-tip: gravity fill')];
     }
     set('lcd-status', lcd[0]); set('lcd-sub', lcd[1]); set('lcd-sub2', lcd[2]);
     if (lectureActive) updateUI();   // レクチャー中は、帯にレクチャーの文を出し直す
@@ -1553,7 +1546,7 @@
 
     document.getElementById('note-t1').textContent = t('📌 日本透析医会 感染予防GL(六訂版)', '📌 JADP Infection Control GL (6th Ed.)');
     document.getElementById('note-t2').textContent = t('・日本透析医学会 指導マニュアル[第6版]', ' & JSDT Training Manual (6th Ed.)');
-    document.getElementById('note-1').textContent = tf('① 回路を組み全クランプ閉→生食接続', '1. Assemble, shut all, connect saline');
+    document.getElementById('note-1').textContent = tf('① 回路を組む（クランプは全部閉）→生食接続', '1. Assemble circuit (clamps start shut) -> saline');
     document.getElementById('note-2').textContent = t('② 補液・A先端:開→落差で先端充填→閉', '2. Open fluid & A-Tip: gravity fill, shut');
     document.getElementById('note-3').textContent = t('③ 青上・出口閉→液面調整開→ポンプ', '3. Blue up, shut outlet, open level, pump');
     document.getElementById('note-4').textContent = t('   液面できたら出口開→先へ(V同様)', '   level set -> open outlet (V too)');
@@ -3020,7 +3013,7 @@
       return true;
     }
     const srcP = currentMode === 'saline' ? 'saline_out' : 'online_sub_out';
-    // 生食（置換液）は最後：回路を組み終え、クランプを全部「閉」にして密閉してからつなぐ（ガイドライン：装着 → 洗浄充塡）
+    // 生食（置換液）は最後：回路を組み終えてからつなぐ（クランプは組んだ時点で全部「閉」が初期状態）
     if (!already && [p1, p2].includes(srcP) && [p1, p2].includes('a_line_y_port') && !bloodPrimed) {
       const isConn = (a, b) => connections.some(c => (c.from === a && c.to === b) || (c.from === b && c.to === a));
       const gap = [['tip_a', 'pump_from_a'], ['pump_to_achamber', 'achamber_in'], ['achamber_out', 'dia_arterial'],
@@ -3028,16 +3021,18 @@
       if (gap) {
         playTone(220, 'sawtooth', 0.15);
         showBubble(document.querySelector(`.port-visual[data-port="${gap[0]}"]`) || document.querySelector(`.port-visual[data-port="${srcP}"]`),
-          tf(`<strong>生食は、回路を組み終えてから最後につなぎます。</strong><br>回路を全部つないだら、クランプを全部「閉」にして密閉し、それから生食をつなぎます（次は「${portName(gap[0])}」と「${portName(gap[1])}」）。`,
-             `<strong>Connect the saline last, after the circuit is assembled.</strong><br>Connect the whole circuit, SHUT all clamps to seal it, then connect the saline (next: the ${portName(gap[0])} and the ${portName(gap[1])}).`));
+          tf(`<strong>生食は、回路を組み終えてから最後につなぎます。</strong><br>先に回路全体をつないでください（次は「${portName(gap[0])}」と「${portName(gap[1])}」）。`,
+             `<strong>Connect the saline last, after the circuit is assembled.</strong><br>Connect the rest of the circuit first (next: the ${portName(gap[0])} and the ${portName(gap[1])}).`));
         return false;
       }
+      // 念のため：組み立て後に手でクランプを開けていた場合は、生食をつなぐ前に閉じ直してもらう
+      // （通常は全部「閉」が初期状態なので、ここに来るのは例外的なケース）
       const k = firstOpenClamp();
       if (k) {
         playTone(220, 'sawtooth', 0.15);
         showBubble(document.getElementById(`clamp-${k}-bg`),
-          tf(`<strong>生食をつなぐ前に、クランプを全部「閉」にします。</strong><br>回路は組めています。開いたままつなぐと、すぐに生食が流れ出します（まず「${clampLabel(k)[0]}」）。`,
-             `<strong>SHUT all clamps before connecting the saline.</strong><br>The circuit is assembled; with clamps open, saline would start running out at once (start with "${clampLabel(k)[1]}").`));
+          tf(`<strong>生食をつなぐ前に、クランプを「閉」に戻します。</strong><br>開いたままつなぐと、すぐに生食が流れ出します（まず「${clampLabel(k)[0]}」）。`,
+             `<strong>SHUT the clamp again before connecting the saline.</strong><br>With it open, saline would start running out at once (start with "${clampLabel(k)[1]}").`));
         return false;
       }
     }
@@ -3492,8 +3487,8 @@
                 'STEP 1: First, drag the parts from the tray below onto the dotted outlines on the console (A-chamber, V-chamber, dialyzer).');
         } else {
           statusMsg.textContent = !aTipPrimed
-            ? tf('STEP1: 接続口（○）から相手の○へドラッグして回路を組む→クランプを全部「閉」→生食をつなぐ→補液とA先端を「開」にして、落差で先端まで満たす→A先端「閉」',
-                 'STEP 1: Drag from each port (○) to its partner to assemble the circuit -> SHUT all clamps -> connect the saline -> OPEN fluid & A-Tip and let the tip fill by gravity -> SHUT the A-Tip.')
+            ? tf('STEP1: 接続口（○）から相手の○へドラッグして回路を組む（クランプは全部「閉」のまま）→生食をつなぐ→補液とA先端を「開」にして、落差で先端まで満たす→A先端「閉」',
+                 'STEP 1: Drag from each port (○) to its partner to assemble the circuit (clamps stay SHUT) -> connect the saline -> OPEN fluid & A-Tip and let the tip fill by gravity -> SHUT the A-Tip.')
             : tf(`STEP2: ダイアライザを逆さ（青上）に→Aチャン出口を「閉」にしたままA液面調整を「開」にしてポンプ「運転」（Space）→Aチャンバの液面ができたら出口を「開」にして先へ。Vも同様に、V先端を「閉」にしてから作ります（洗浄 ${flushText()}）`,
                  `STEP 2: Invert the dialyzer (Blue up) -> with A-Outlet SHUT, OPEN A-Level and RUN the pump (Space) -> once the A-Chamber level is set, open the outlet and move on. Do the same for V: shut V-Tip first, then build its level (${flushText()}).`);
         }
@@ -4241,7 +4236,8 @@
       updateClampUI();
     } else {
       applyDialyzerRotation();
-      clamps.fluid = true; clamps.apress = true; clamps.a = true; clamps.aout = true; clamps.vpress = true; clamps.v = true;
+      // 実機のディスポ回路と同じく、組み終えた直後は全クランプ「閉」。生食接続後、必要な箇所だけ順に「開」にしていく
+      clamps.fluid = false; clamps.apress = false; clamps.a = false; clamps.aout = false; clamps.vpress = false; clamps.v = false;
       updateClampUI();
 
       Object.values(partsConfig).forEach(cfg => {
